@@ -2,7 +2,6 @@ package com.gharnata.service;
 
 
 import com.gharnata.entity.*;
-import com.gharnata.entity.dto.ProdQte;
 import com.gharnata.enums.StatutPaiement;
 import com.gharnata.repository.*;
 import org.springframework.data.domain.Sort;
@@ -16,6 +15,8 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 public class ServCommande {
@@ -47,6 +48,31 @@ public class ServCommande {
         this.repParametres = repParametres;
         this.utilisateurConnecteService = utilisateurConnecteService;
     }
+
+    public Page<Commande> getCommandesPage(
+            String query,
+            StatutPaiement statutPaiement,
+            Boolean confirme,
+            String dateRecherche,
+            Pageable pageable) {
+
+        query = (query == null || query.isBlank())
+                ? null
+                : query.trim();
+
+        dateRecherche = (dateRecherche == null || dateRecherche.isBlank())
+                ? null
+                : dateRecherche.trim();
+
+        return repCommande.findCommandesPage(
+                query,
+                statutPaiement,
+                confirme,
+                dateRecherche,
+                pageable
+        );
+    }
+
     public Long getCommandeIdByLigneId(long ligneId) {
 
         LigneCommande ligne =
@@ -507,5 +533,13 @@ public class ServCommande {
         }
 
         return commandId;
+    }
+
+    public long compterCommandesEnAttente() {
+        return repCommande.countByConfirmeFalse();
+    }
+
+    public List<Commande> getCinqDernieresCommandesAConfirmer() {
+        return repCommande.findTop5ByConfirmeFalseOrderByIdDesc();
     }
 }

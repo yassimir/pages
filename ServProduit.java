@@ -30,19 +30,22 @@ public class ServProduit {
     private RepCommande repCommande;
     private final RepImage repImage;
     private final StorageService storageService;
+    private final ServParametre servParametre;
 
     private static final Logger LOGGER = Logger.getLogger(ServProduit.class.getName());
 
 
     public ServProduit(RepProduit repProduit, ServNotification servNotification,
                        RepCategory repCategory, RepCommande repCommande,
-                       RepImage repImage, StorageService storageService) {
+                       RepImage repImage, StorageService storageService,
+                       ServParametre servParametre) {
         this.repProduit = repProduit;
         this.servNotification = servNotification;
         this.repCategory = repCategory;
         this.repCommande = repCommande;
         this.repImage = repImage;
         this.storageService = storageService;
+        this.servParametre = servParametre;
     }
 
     public List<ProductDTO> searchProducts(String query) {
@@ -79,6 +82,16 @@ public class ServProduit {
     public List<Produit> getProductsByCat(int idCat){
         Categorie c = this.repCategory.findById(idCat).orElse(null);
         return this.repProduit.findAllByCategorie(c);
+    }
+
+    public Page<Produit> getProductsByCatPage(int idCat, Pageable pageable) {
+        Categorie categorie = this.repCategory.findById(idCat).orElse(null);
+
+        if (categorie == null) {
+            return Page.empty(pageable);
+        }
+
+        return this.repProduit.findByCategorieIdPage(idCat, pageable);
     }
 
     @Transactional
@@ -133,12 +146,9 @@ public class ServProduit {
         SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy");
         int i= 0;
         for (LigneCommande lc : lLC){
-            System.out.println("produit " + i + " = " + lc.getProductName());
-            System.out.println("profuit " + i + " = "+ lc.getProductId());
             i++;
         }
         for (LigneCommande lc : lLC){
-            System.out.println("here : "+ i);
             Produit p = this.getProductById(lc.getProductId());
             p.setQuantite(p.getQuantite()-lc.getQuantity());
             this.servNotification.updateNotif(this.addProduit(p));
@@ -235,5 +245,20 @@ public class ServProduit {
         }
 
         return repProduit.findStockPage(search, pageable);
+    }
+
+    public long compterStockCritique() {
+        int seuil = servParametre.getSeuilStockAlerte();
+        return repProduit.countByQuantiteLessThanEqual(seuil);
+    }
+
+    public List<Produit> getProduitsStockCritique() {
+        int seuil = servParametre.getSeuilStockAlerte();
+
+        return repProduit.findTop5ByQuantiteLessThanEqualOrderByQuantiteAscIdAsc(seuil);
+    }
+
+    public long compterTousLesProduits() {
+        return repProduit.count();
     }
 }

@@ -22,6 +22,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.logging.Logger;
 
@@ -869,6 +870,53 @@ public class ServPaiement {
                     "La date d'échéance ne concerne que les chèques et les effets."
             );
         }
+    }
+
+    public Map<String, Object> obtenirStatistiquesPaiements() {
+
+        LocalDate aujourdHui = LocalDate.now();
+
+        LocalDateTime debutMois = aujourdHui
+                .withDayOfMonth(1)
+                .atStartOfDay();
+
+        LocalDateTime debutMoisSuivant = aujourdHui
+                .withDayOfMonth(1)
+                .plusMonths(1)
+                .atStartOfDay();
+
+        Map<String, Object> statistiques = new HashMap<>();
+
+        statistiques.put(
+                "currentMonthTotal",
+                rePaiement.calculerTotalConfirmeEntre(debutMois, debutMoisSuivant)
+        );
+
+        statistiques.put(
+                "pendingTotal",
+                rePaiement.calculerTotalEnAttente()
+        );
+
+        statistiques.put(
+                "pendingCount",
+                rePaiement.compterPaiementsEnAttente()
+        );
+
+        statistiques.put(
+                "confirmedTotal",
+                rePaiement.calculerTotalConfirme()
+        );
+
+        statistiques.put(
+                "currentMonthCount",
+                rePaiement.compterPaiementsActifsEntre(debutMois, debutMoisSuivant)
+        );
+
+        return statistiques;
+    }
+
+    public List<Paiement> getCinqDerniersPaiements() {
+        return rePaiement.findTop5ByOrderByIdDesc();
     }
 
 
