@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="fr"
+      xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/main :: layout(
+          ~{::content},
+          ~{::modals},
+          ${breadcrumbs},
+          'Gharnata | Nouvelle commande',
+          ~{::pageCss},
+          ~{::pageJs}
+      )}">
+
+    <head>
+        <th:block th:fragment="pageCss">
+            <meta name="description" content="Commande de produits en masse Gharnata">
+            <style>
+                :root {
+                    --ink: #172033;
+                    --muted: #7e889d;
+                    --line: #e8ebf2;
+                    --surface: #fff;
+                    --canvas: #f5f7fb;
+                    --navy: #1c2742;
+                    --blue: #2850a7;
+                    --blue-soft: #edf3ff;
+                    --green: #16a37a;
+                    --orange: #f59e0b;
+                    --red: #e45f68;
+                    --shadow: 0 16px 40px rgba(35, 49, 85, .08)
+                }
+
+                * {
+                    box-sizing: border-box
+                }
+
+                body {
+                    margin: 0;
+                    background: var(--canvas);
+                    color: var(--ink);
+                    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+                    font-size: 14px
+                }
+
+                .search-wrapper {
+                    position: relative;
+                    flex: 1;
+                }
+
+                #productSuggestions {
+                    margin: 0;
+                    padding: 0;
+                    list-style: none;
+                }
+                #productSuggestions .list-group-item {
+                    cursor: pointer;
+                    background-color: rgba(216, 215, 215, 0.96);
+                    color: #212529;
+                    border-color: rgba(204, 202, 202, 0.94);
+                    transition: background-color 0.15s ease;
+                }
+
+                #productSuggestions .list-group-item:hover {
+                    background-color: #cccbcb;
+                }
+
+                #productSuggestions .list-group-item small {
+                    color: #3e4243 !important;
+                }
+
+                a {
+                    color: inherit;
+                    text-decoration: none
+                }
+
+                a:hover {
+                    text-decoration: none
+                }
+
+                .app-shell {
+                    min-height: 100vh;
+                    display: flex
+                }
+
+                .sidebar {
+                    width: 260px;
+                    flex: 0 0 260px;
+                    min-height: 100vh;
+                    background: var(--navy);
+                    color: #aeb9d0;
+                    padding: 22px 14px;
+                    position: fixed;
+                    z-index: 20;
+                    left: 0;
+                    top: 0;
+                    bottom: 0;
+                    transition: transform .25s ease
+                }
+
+                .menu-label {
+                    padding: 0 14px;
+                    color: #6f7e9f;
+                    font-size: 10px;
+                    text-transform: uppercase;
+                    letter-spacing: 1.3px;
+                    margin: 19px 0 9px;
+                    font-weight: 700
+                }
+
+                .nav-list {
+                    list-style: none;
+                    padding: 0;
+                    margin: 0
+                }
+
+                .nav-list li {
+                    margin: 3px 0
+                }
+
+                .nav-list > li > a, .nav-list .submenu a {
+                    display: flex;
+                    align-items: center;
+                    min-height: 45px;
+                    border-radius: 10px;
+                    padding: 0 14px;
+                    transition: all .2s
+                }
+
+                .nav-list > li > a:hover, .nav-list .submenu a:hover {
+                    background: rgba(255, 255, 255, .07);
+                    color: #fff
+                }
+
+                .nav-list > li > a i {
+                    width: 27px;
+                    color: #8493b2;
+                    font-size: 16px
+                }
+
+                .nav-list > li.active > a {
+                    background: linear-gradient(90deg, rgba(57, 119, 246, .25), rgba(57, 119, 246, .08));
+                    color: #fff;
+                    box-shadow: inset 3px 0 var(--blue)
+                }
+
+                .nav-list > li.active > a i {
+                    color: #73a0ff
+                }
+
+                .chevron {
+                    margin-left: auto !important;
+                    width: auto !important;
+                    font-size: 11px !important;
+                    color: #7483a2 !important
+                }
+
+                .submenu {
+                    list-style: none;
+                    margin: 2px 0 7px 27px;
+                    padding: 0 0 0 12px;
+                    border-left: 1px solid #34415e
+                }
+
+                .submenu a {
+                    min-height: 35px !important;
+                    font-size: 12px;
+                    padding: 0 10px !important
+                }
+
+                .submenu a.current {
+                    color: #80a7ff;
+                    font-weight: 600
+                }
+
+                .sidebar-bottom {
+                    position: absolute;
+                    left: 14px;
+                    right: 14px;
+                    bottom: 20px;
+                    border-top: 1px solid rgba(255, 255, 255, .08);
+                    padding: 17px 12px 0;
+                    color: #8492b0;
+                    font-size: 11px
+                }
+
+                .sidebar-bottom i {
+                    color: #63c99f;
+                    margin-right: 7px
+                }
+
+                .main {
+                    margin-left: 260px;
+                    width: calc(100% - 260px);
+                    min-width: 0
+                }
+
+                .topbar {
+                    height: 76px;
+                    background: rgba(255, 255, 255, .92);
+                    border-bottom: 1px solid var(--line);
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    padding: 0 4.2%;
+                    position: sticky;
+                    top: 0;
+                    z-index: 10;
+                    backdrop-filter: blur(14px)
+                }
+
+                .mobile-toggle {
+                    border: 0;
+                    background: transparent;
+                    color: var(--ink);
+                    font-size: 21px;
+                    display: none
+                }
+
+                .crumbs {
+                    color: var(--muted);
+                    font-size: 13px
+                }
+
+                .crumbs i {
+                    margin: 0 10px;
+                    font-size: 10px
+                }
+
+                .crumbs strong {
+                    color: var(--ink);
+                    font-weight: 600
+                }
+
+                .top-actions {
+                    display: flex;
+                    align-items: center;
+                    gap: 19px
+                }
+
+                .icon-btn {
+                    position: relative;
+                    color: #77839a;
+                    font-size: 18px
+                }
+
+                .notification {
+                    position: absolute;
+                    width: 7px;
+                    height: 7px;
+                    border-radius: 50%;
+                    background: var(--red);
+                    top: 0;
+                    right: -3px;
+                    border: 2px solid #fff;
+                    box-sizing: content-box
+                }
+
+                .profile {
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    border-left: 1px solid var(--line);
+                    padding-left: 18px
+                }
+
+                .profile img {
+                    width: 35px;
+                    height: 35px;
+                    border-radius: 50%;
+                    object-fit: cover;
+                    background: #e9eef9
+                }
+
+                .profile-name {
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: var(--ink)
+                }
+
+                .profile-role {
+                    display: block;
+                    color: var(--muted);
+                    font-size: 11px;
+                    margin-top: 2px
+                }
+
+                .page {
+                    padding: 38px 4.2% 32px;
+                    max-width: 1500px
+                }
+
+                .page-heading {
+                    display: flex;
+                    align-items: flex-start;
+                    justify-content: space-between;
+                    margin-bottom: 27px
+                }
+
+                .eyebrow {
+                    color: var(--blue);
+                    font-size: 11px;
+                    font-weight: 800;
+                    text-transform: uppercase;
+                    letter-spacing: 1.5px;
+                    margin: 0 0 9px
+                }
+
+                h1 {
+                    font-size: 28px;
+                    margin: 0;
+                    letter-spacing: -.7px;
+                    font-weight: 750
+                }
+
+                .subtitle {
+                    margin: 8px 0 0;
+                    color: var(--muted);
+                    font-size: 14px
+                }
+
+                .back-link {
+                    color: var(--muted);
+                    font-size: 13px;
+                    padding-top: 8px
+                }
+
+                .back-link i {
+                    margin-right: 6px
+                }
+
+                .add-card {
+                    background: var(--surface);
+                    border: 1px solid var(--line);
+                    border-radius: 16px;
+                    padding: 22px 24px;
+                    box-shadow: var(--shadow);
+                    margin-bottom: 22px
+                }
+
+                .card-label {
+                    color: #4b5870;
+                    font-size: 13px;
+                    font-weight: 750;
+                    margin: 0 0 15px
+                }
+
+                .add-form {
+                    display: grid;
+                    grid-template-columns:minmax(0, 1fr) 190px 48px;
+                    gap: 11px;
+                    align-items: end
+                }
+
+                .field-label {
+                    display: block;
+                    color: #46526b;
+                    font-size: 11px;
+                    font-weight: 700;
+                    margin: 0 0 8px
+                }
+
+                .control {
+                    width: 100%;
+                    height: 47px;
+                    border: 1px solid #dfe4ee;
+                    border-radius: 9px;
+                    color: var(--ink);
+                    background: #fbfcfe;
+                    padding: 0 14px;
+                    outline: none;
+                    font-size: 13px
+                }
+
+                .control:focus {
+                    border-color: #7ea5fc;
+                    box-shadow: 0 0 0 4px rgba(57, 119, 246, .1);
+                    background: #fff
+                }
+
+                .add-btn {
+                    height: 47px;
+                    border: 0;
+                    border-radius: 9px;
+                    background: var(--blue);
+                    color: #fff;
+                    font-size: 16px;
+                    box-shadow: 0 7px 15px rgba(57, 119, 246, .2)
+                }
+
+                .basket {
+                    background: var(--surface);
+                    border: 1px solid var(--line);
+                    border-radius: 16px;
+                    padding: 26px 25px 22px;
+                    box-shadow: var(--shadow)
+                }
+
+                .basket-head {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    margin-bottom: 20px
+                }
+
+                .basket-head h2 {
+                    font-size: 17px;
+                    margin: 0;
+                    font-weight: 700
+                }
+
+                .clear-btn {
+                    color: #b24653;
+                    background: #fff0f1;
+                    border-radius: 8px;
+                    padding: 10px 13px;
+                    font-size: 11px;
+                    font-weight: 700
+                }
+
+                .clear-btn:hover {
+                    background: var(--red);
+                    color: #fff
+                }
+
+                .alert {
+                    border: 0;
+                    border-radius: 11px;
+                    padding: 13px 16px;
+                    margin-bottom: 18px;
+                    background: #fff0f1;
+                    color: #a23e4b;
+                    font-size: 12px
+                }
+
+                .alert p {
+                    margin: 0 0 4px
+                }
+
+                .alert p:last-child {
+                    margin-bottom: 0
+                }
+
+                .alert a {
+                    color: #8f3540;
+                    text-decoration: underline;
+                    font-weight: 700
+                }
+
+                .table-wrap {
+                    overflow-x: auto;
+                    border: 1px solid var(--line);
+                    border-radius: 12px
+                }
+
+                .basket-table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    min-width: 700px
+                }
+
+                .basket-table thead {
+                    background: #f8f9fc
+                }
+
+                .basket-table th {
+                    color: #7a859a;
+                    font-size: 10px;
+                    text-transform: uppercase;
+                    letter-spacing: .7px;
+                    font-weight: 800;
+                    padding: 14px 15px;
+                    text-align: left;
+                    border-bottom: 1px solid var(--line)
+                }
+
+                .basket-table td {
+                    padding: 15px;
+                    color: #58657c;
+                    font-size: 12px;
+                    border-bottom: 1px solid var(--line)
+                }
+
+                .basket-table tbody tr:last-child td {
+                    border-bottom: 0
+                }
+
+                .basket-table tbody tr:hover {
+                    background: #fbfcff
+                }
+
+                .basket-table td:first-child {
+                    color: #a2adbf;
+                    font-size: 11px
+                }
+
+                .ref {
+                    color: var(--blue);
+                    font-weight: 800
+                }
+
+                .name {
+                    color: var(--ink);
+                    font-weight: 700
+                }
+
+                .price {
+                    color: var(--ink);
+                    font-weight: 700
+                }
+
+                .delete-btn {
+                    width: 30px;
+                    height: 30px;
+                    border: 0;
+                    border-radius: 7px;
+                    background: #fff0f1;
+                    color: var(--red);
+                    display: inline-grid;
+                    place-items: center
+                }
+
+                .delete-btn:hover {
+                    background: var(--red);
+                    color: #fff
+                }
+
+                .basket-footer {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 18px;
+                    margin-top: 22px;
+                    padding-top: 20px;
+                    border-top: 1px solid var(--line)
+                }
+
+                .total-label {
+                    display: block;
+                    color: var(--muted);
+                    font-size: 10px;
+                    text-transform: uppercase;
+                    letter-spacing: .7px;
+                    font-weight: 800
+                }
+
+                .total-value {
+                    display: block;
+                    color: var(--ink);
+                    font-size: 21px;
+                    font-weight: 800;
+                    margin-top: 4px
+                }
+
+                .checkout-btn {
+                    border: 0;
+                    border-radius: 9px;
+                    background: var(--blue);
+                    color: #fff;
+                    padding: 13px 18px;
+                    font-size: 12px;
+                    font-weight: 700;
+                    box-shadow: 0 7px 15px rgba(57, 119, 246, .2)
+                }
+
+                .checkout-btn:hover {
+                    background: #2864db;
+                    color: #fff
+                }
+
+                .empty-state {
+                    padding: 45px 20px;
+                    text-align: center;
+                    color: var(--muted)
+                }
+
+                .empty-state i {
+                    font-size: 35px;
+                    color: #c9d5eb;
+                    margin-bottom: 13px
+                }
+
+                .empty-state h3 {
+                    color: #4d5a72;
+                    font-size: 16px;
+                    margin: 0 0 7px
+                }
+
+                .empty-state p {
+                    font-size: 12px;
+                    margin: 0
+                }
+
+                .footer {
+                    color: #a2aabd;
+                    font-size: 11px;
+                    text-align: center;
+                    padding: 32px 0 4px
+                }
+
+                .modal-content {
+                    border: 0;
+                    border-radius: 16px;
+                    box-shadow: var(--shadow)
+                }
+
+                .modal-header, .modal-footer {
+                    border-color: var(--line);
+                    padding: 18px 22px
+                }
+
+                .modal-title {
+                    font-size: 17px;
+                    font-weight: 700
+                }
+
+                .modal-body {
+                    padding: 22px
+                }
+
+                .modal .close {
+                    font-size: 24px;
+                    font-weight: 400;
+                    color: #9ba5b8
+                }
+
+                .check-row {
+                    display: flex;
+                    gap: 25px;
+                    margin-top: 14px
+                }
+
+                .check-row label {
+                    font-weight: 500;
+                    font-size: 12px;
+                    color: #46526b
+                }
+
+                @media (max-width: 780px) {
+                    .sidebar {
+                        transform: translateX(-100%);
+                        box-shadow: 10px 0 30px rgba(0, 0, 0, .15)
+                    }
+
+                    .sidebar.open {
+                        transform: translateX(0)
+                    }
+
+                    .main {
+                        margin-left: 0;
+                        width: 100%
+                    }
+
+                    .mobile-toggle {
+                        display: block;
+                        margin-right: 14px
+                    }
+
+                    .topbar {
+                        padding: 0 20px
+                    }
+
+                    .crumbs {
+                        display: none
+                    }
+
+                    .page {
+                        padding: 28px 18px
+                    }
+
+                    .page-heading {
+                        display: block
+                    }
+
+                    .back-link {
+                        display: inline-block;
+                        margin-top: 16px
+                    }
+
+                    .add-form {
+                        grid-template-columns:1fr 150px 48px
+                    }
+
+                    .add-card, .basket {
+                        padding: 21px 17px
+                    }
+                }
+
+                @media (max-width: 560px) {
+                    h1 {
+                        font-size: 24px
+                    }
+
+                    .profile-name, .profile-role {
+                        display: none
+                    }
+
+                    .profile {
+                        padding-left: 10px
+                    }
+
+                    .add-form {
+                        grid-template-columns:1fr 78px 45px
+                    }
+
+                    .add-form .field-label {
+                        white-space: nowrap
+                    }
+
+                    .basket-head {
+                        display: block
+                    }
+
+                    .clear-btn {
+                        display: inline-block;
+                        margin-top: 13px
+                    }
+
+                    .basket-footer {
+                        display: block
+                    }
+
+                    .checkout-btn {
+                        width: 100%;
+                        margin-top: 14px
+                    }
+                }
+            </style>
+        </th:block>
+    </head>
+    <body>
+        <th:block th:fragment="content">
+            <section class="page">
+                <div class="page-heading">
+                    <div><p class="eyebrow">Préparation de commande</p>
+                        <h1>Produits en masse</h1>
+                        <p class="subtitle">Ajoutez plusieurs produits au panier avant de passer une commande client.</p>
+                    </div>
+                    <a class="back-link" th:href="@{/products}"><i class="fa fa-arrow-left"></i> Voir le
+                        catalogue</a></div>
+                <div class="add-card"><p class="card-label"><i class="fa fa-plus-circle"
+                                                               style="color:var(--blue);margin-right:6px"></i> Ajouter un
+                    produit au panier</p>
+                    <!--<form class="add-form" th:action="@{/gharnata/addToPanier-m}" method="post">
+                        <div>
+                            <label class="field-label" for="ref">Référence ou produit</label>
+                            <input list="codes" class="control" name="ref" id="ref" placeholder="Ex. CAR-MAR-001" required autofocus>
+                            <datalist id="codes">
+                                <th:block th:each="prodInfo : ${prodInfos}">
+                                    <option th:value="${prodInfo.ref}" th:text="${prodInfo.name}"></option>
+                                </th:block>
+                            </datalist>
+                        </div>
+                        <div>
+                            <label class="field-label" for="quant">Quantité</label>
+                            <input type="number" class="control" placeholder="Ex. 10"
+                                   name="quant" id="quant" min="1" required>
+                        </div>
+                        <button class="add-btn" type="submit" aria-label="Ajouter"><i class="fa fa-plus"></i></button>
+                    </form>-->
+                    <form class="add-form" th:action="@{/panier/addToPanier-m}" method="post" id="productSearchForm">
+                        <div class="search-wrapper">
+                            <label class="field-label" for="searchProduct">Référence ou nom du produit</label>
+                            <input type="text" class="control" id="searchProduct" placeholder="Référence ou nom du produit" autocomplete="off"
+                                   required autofocus>
+                            <!-- ID du produit sélectionné -->
+                            <input type="hidden" id="productId" name="productId">
+                            <!-- Suggestions -->
+                            <ul id="productSuggestions"
+                                class="list-group position-absolute w-100 mt-1 shadow-sm"
+                                style="z-index:1050;top:100%;left:0;max-height:200px;overflow-y:auto;">
+                            </ul>
+                        </div>
+                        <div>
+                            <label class="field-label" for="quant">Quantité</label>
+                            <input type="number" class="control" placeholder="Ex. 10"
+                                   name="quant" id="quant" min="1" required>
+                        </div>
+                        <button class="add-btn" type="submit" aria-label="Ajouter">
+                            <i class="fa fa-plus"></i>
+                        </button>
+                    </form>
+                </div>
+                <div class="basket">
+                    <div class="basket-head">
+                        <div><h2>Panier de commande</h2>
+                            <p class="subtitle" style="font-size:11px;margin-top:5px">Vérifiez les produits et les quantités
+                                avant de continuer.</p></div>
+                        <a class="clear-btn" th:href="@{/panier/clear}"
+                           onclick="return confirm('Voulez vous vraiment vider le panier ?');"><i class="fa fa-trash"></i>
+                            Vider le panier</a></div>
+                    <div th:if="${error}" class="alert" role="alert" id="error-message"><p><i
+                            class="fa fa-exclamation-circle mr-2"></i><span th:text="${error}"></span></p>
+                        <th:block th:if="${qteEnHold != 0}"><p
+                                th:text="${qteEnHold + ' pièce(s) se trouvent dans les commandes non confirmées suivantes :'}"></p>
+                            <th:block th:each="lc : ${lcP}"><p><a th:href="@{/commands/{id}/details(id=${lc.id})}"
+                                                                  th:text="${'Commande nº '+ lc.id}" target="_blank"></a>
+                            </p></th:block>
+                        </th:block>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="basket-table">
+                            <thead>
+                            <tr>
+                                <th>Nº</th>
+                                <th>Référence</th>
+                                <th>Désignation</th>
+                                <th>Quantité</th>
+                                <th>Prix unitaire</th>
+                                <th>Total</th>
+                                <th></th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <th:block th:each="item, index1 : ${items}">
+                                <tr>
+                                    <td th:text="${idxs[__${index1.index}__]}"></td>
+                                    <td><a class="ref" th:href="@{/products/{id}/details(id=${item.produit.id})}"
+                                           th:text="${item.produit.ref}"></a></td>
+                                    <td class="name" th:text="${item.produit.name}"></td>
+                                    <td th:text="${item.quantite}"></td>
+                                    <td class="price" th:text="${item.produit.prixVente}"></td>
+                                    <td class="price" th:text="${item.montant}"></td>
+                                    <td><a class="delete-btn" th:href="@{/panier/items/{id}/delete(id=${item.id})}"
+                                           onclick="return confirm('Voulez vous vraiment supprimer cette ligne ?');"
+                                           aria-label="Supprimer"><i class="fa fa-trash"></i></a></td>
+                                </tr>
+                            </th:block>
+                            <tr th:if="${items == null or #lists.isEmpty(items)}">
+                                <td colspan="7">
+                                    <div class="empty-state"><i class="fa fa-shopping-basket"></i>
+                                        <h3>Votre panier est vide</h3>
+                                        <p>Ajoutez un produit pour commencer une commande.</p></div>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="basket-footer">
+                        <div><span class="total-label">Montant total HT</span><span class="total-value"
+                                                                                    th:text="${mht + ' DH'}">0 DH</span>
+                        </div>
+                        <br><a th:if="${items.size()>0}" class="checkout-btn" th:href="@{/clients}"><i
+                            class="fa fa-arrow-right"></i> Passer la commande</a></div>
+                </div>
+                <footer class="footer">© 2026 Gharnata · Gestion de stock</footer>
+            </section>
+        </th:block>
+        <th:block th:fragment="modals">
+
+        </th:block>
+        <th:block th:fragment="pageJs">
+            <script>
+                (function () {
+                    var sidebar = document.getElementById('sidebar'), toggle = document.getElementById('sidebarToggle');
+                    if (toggle) toggle.addEventListener('click', function () {
+                        sidebar.classList.toggle('open')
+                    });
+                    document.addEventListener('click', function (e) {
+                        if (window.innerWidth <= 780 && sidebar.classList.contains('open') && !sidebar.contains(e.target) && e.target !== toggle && !toggle.contains(e.target)) sidebar.classList.remove('open')
+                    });
+                    var error = document.getElementById('error-message');
+                    if (error) setTimeout(function () {
+                        error.style.transition = 'opacity .4s';
+                        error.style.opacity = '0'
+                    }, 7000)
+                }());
+            </script>
+            <script>
+                document.addEventListener("DOMContentLoaded", () => {
+
+                    const searchInput = document.getElementById("searchProduct");
+                    const suggestions = document.getElementById("productSuggestions");
+                    const hiddenProductId = document.getElementById("productId");
+                    const form = document.getElementById("productSearchForm");
+
+                    // Permet d'attendre avant d'envoyer la requête
+                    let searchTimeout;
+                    // Permet d'identifier la requête la plus récente
+                    let searchRequestId = 0;
+
+                    async function searchProducts() {
+                        const query = searchInput.value.trim();
+                        hiddenProductId.value = "";
+                        suggestions.innerHTML = "";
+                        if (query.length < 1) {
+                            return;
+                        }
+                        // Identifiant de cette recherche
+                        const requestId = ++searchRequestId;
+                        try {
+                            const response = await fetch(
+                                `/products/api/search?q=${encodeURIComponent(query)}`
+                            );
+                            if (!response.ok) {
+                                throw new Error("Erreur lors de la recherche");
+                            }
+                            const products = await response.json();
+                            /*
+                             * Si une nouvelle recherche a été lancée entre-temps,
+                             * on ignore le résultat de cette ancienne recherche.
+                             */
+                            if (requestId !== searchRequestId) {
+                                return;
+                            }
+                            suggestions.innerHTML = "";
+                            if (products.length > 0) {
+                                products.forEach(product => {
+                                    const li = document.createElement("li");
+                                    li.classList.add(
+                                        "list-group-item",
+                                        "list-group-item-action",
+                                        "p-2",
+                                        "small"
+                                    );
+
+                                    li.innerHTML = `
+                            <div>
+                                <strong>${product.name}</strong><br>
+                                <small class="text-muted">
+                                    Référence : ${product.ref}
+                                </small>
+                            </div>
+                        `;
+
+                                    li.addEventListener("click", () => {
+                                        searchInput.value =
+                                            `${product.name} - ${product.ref}`;
+                                        hiddenProductId.value = product.id;
+                                        suggestions.innerHTML = "";
+                                    });
+                                    suggestions.appendChild(li);
+                                });
+                            } else {
+                                const li = document.createElement("li");
+                                li.classList.add(
+                                    "list-group-item",
+                                    "text-muted",
+                                    "small"
+                                );
+                                li.textContent = "Aucun produit trouvé";
+                                suggestions.appendChild(li);
+                            }
+                        } catch (error) {
+                            console.error("Erreur recherche produit :", error);
+                        }
+                    }
+                    // Recherche lorsque l'utilisateur écrit
+                    searchInput.addEventListener("input", () => {
+
+                        // Annule le délai précédent
+                        clearTimeout(searchTimeout);
+
+                        // Une nouvelle saisie annule la sélection précédente
+                        hiddenProductId.value = "";
+
+                        // Efface immédiatement les anciennes suggestions
+                        suggestions.innerHTML = "";
+
+                        /*
+                         * Attend 300 ms après la dernière frappe
+                         * avant d'envoyer la requête.
+                         */
+                        searchTimeout = setTimeout(() => {
+                            searchProducts();
+                        }, 300);
+                    });
+                    // Réafficher les suggestions lorsqu'on revient dans l'input
+                    searchInput.addEventListener("focus", () => {
+                        if (searchInput.value.trim().length > 0) {
+                            // On peut rechercher immédiatement au focus
+                            searchProducts();
+                        }
+                    });
+                    // Fermer les suggestions lorsqu'on clique ailleurs
+                    document.addEventListener("click", (event) => {
+                        if (!event.target.closest("#searchProduct") &&
+                            !event.target.closest("#productSuggestions")) {
+                            suggestions.innerHTML = "";
+                        }
+                    });
+                    // Vérification avant soumission
+                    form.addEventListener("submit", (event) => {
+                        if (!hiddenProductId.value) {
+                            event.preventDefault();
+                            alert("Veuillez sélectionner un produit dans la liste.");
+                            searchInput.focus();
+                        }
+                    });
+                });
+            </script>
+        </th:block>
+    </body>
+</html>
