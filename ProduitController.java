@@ -135,7 +135,7 @@ public class ProduitController {
         attributes.addFlashAttribute("success", "Produit ajouté avec succès.");
         return "redirect:/products/add";
     }
-    @GetMapping
+    /*@GetMapping
     public String showProducts(@RequestParam(required = false) Long productId, Model model){
         List<Produit> lP;
         if (productId != null) {
@@ -159,7 +159,140 @@ public class ProduitController {
                 "Galerie des produits"
         ));
         return "gest/showProducts";
+    }*/
+
+
+    @GetMapping
+    public String showProducts(
+            @RequestParam(required = false) Long productId,
+            @RequestParam(value = "q", required = false) String query,
+            @RequestParam(value = "categorieId", required = false) Integer categorieId,
+            @RequestParam(defaultValue = "0") int page,
+            Model model) {
+
+        // Taille de page définie dans les paramètres globaux
+        int size = servParametre.getProduitsParPage();
+
+        page = Math.max(0, page);
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.DESC, "id")
+        );
+
+        Page<Produit> produitsPage;
+
+        // 1. Recherche par sélection dans l'autocomplétion
+        if (productId != null) {
+
+            Produit produit = servProduit.getProductById(productId);
+
+            if (produit == null) {
+                model.addAttribute("error", "Ce produit n'existe pas.");
+
+                produitsPage = new PageImpl<>(
+                        List.of(),
+                        pageable,
+                        0
+                );
+
+            } else {
+                produitsPage = new PageImpl<>(
+                        List.of(produit),
+                        pageable,
+                        1
+                );
+            }
+
+            // 2. Filtrage par catégorie
+        } else if (categorieId != null) {
+
+            produitsPage = servProduit.getProductsByCatPage(
+                    categorieId,
+                    pageable
+            );
+
+            // 3. Recherche libre par nom ou référence
+        } else {
+
+            String recherche = (query == null || query.isBlank())
+                    ? null
+                    : query.trim();
+
+            produitsPage = servProduit.getStockPage(
+                    recherche,
+                    pageable
+            );
+        }
+
+        // Éviter une page inexistante
+        if (produitsPage.getTotalPages() > 0
+                && page >= produitsPage.getTotalPages()) {
+
+            page = produitsPage.getTotalPages() - 1;
+
+            pageable = PageRequest.of(
+                    page,
+                    size,
+                    Sort.by(Sort.Direction.DESC, "id")
+            );
+
+            if (productId == null) {
+
+                if (categorieId != null) {
+                    produitsPage = servProduit.getProductsByCatPage(
+                            categorieId,
+                            pageable
+                    );
+
+                } else {
+                    produitsPage = servProduit.getStockPage(
+                            query == null || query.isBlank()
+                                    ? null
+                                    : query.trim(),
+                            pageable
+                    );
+                }
+            }
+        }
+
+        // Calcul de la pagination intelligente
+        int currentPage = produitsPage.getNumber();
+
+        int startPage = Math.max(0, currentPage - 2);
+
+        int endPage = Math.min(
+                produitsPage.getTotalPages() - 1,
+                currentPage + 2
+        );
+
+        model.addAttribute("products", produitsPage.getContent());
+
+        model.addAttribute("currentPage", currentPage);
+        model.addAttribute("totalPages", produitsPage.getTotalPages());
+        model.addAttribute("totalElements", produitsPage.getTotalElements());
+        model.addAttribute("pageSize", size);
+
+        model.addAttribute("startPage", startPage);
+        model.addAttribute("endPage", endPage);
+
+        model.addAttribute("productId", productId);
+        model.addAttribute("query", query);
+        model.addAttribute("categorieId", categorieId);
+
+        model.addAttribute("notif", servNotification.nbNotif());
+        model.addAttribute("cats", servProduit.getAllCats());
+
+        model.addAttribute("breadcrumbs", List.of(
+                "Gestion Commerciale",
+                "Produits et Stock",
+                "Galerie des produits"
+        ));
+
+        return "gest/showProducts";
     }
+
 
     /*@GetMapping("/stock")
     public String showProdSt(Model model, @RequestParam(value = "ref", required = false) String ref){

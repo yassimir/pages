@@ -2,12 +2,17 @@ package com.gharnata.controller;
 import com.gharnata.entity.*;
 import com.gharnata.entity.dto.ProductDTO;
 import com.gharnata.service.*;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import com.gharnata.enums.StatutPaiement;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -23,6 +28,7 @@ public class CommandeController {
     private final ServNotification servNotification;
     private final ServPaiement servPaiement;
     private final ServCompte servCompte;
+    private final ServParametre servParametre;
 
     public CommandeController(
             ServClient servClient,
@@ -31,7 +37,8 @@ public class CommandeController {
             ServCommande servCommande,
             ServNotification servNotification,
             ServPaiement servPaiement,
-            ServCompte servCompte) {
+            ServCompte servCompte,
+            ServParametre servParametre) {
 
         this.servClient = servClient;
         this.servPanier = servPanier;
@@ -40,13 +47,94 @@ public class CommandeController {
         this.servNotification = servNotification;
         this.servPaiement = servPaiement;
         this.servCompte = servCompte;
+        this.servParametre = servParametre;
     }
 
     @GetMapping
+    public String showCommande(
+            Model model,
+            @RequestParam(value = "q", required = false) String query,
+            @RequestParam(value = "statut", required = false) StatutPaiement statutPaiement,
+            @RequestParam(value = "confirme", required = false) Boolean confirme,
+            @RequestParam(value = "date", required = false) String dateRecherche,
+            @RequestParam(value = "page", defaultValue = "0") int page) {
+
+        int size = servParametre.getProduitsParPage();
+        page = Math.max(0, page);
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.DESC, "id")
+        );
+
+        Page<Commande> commandesPage = servCommande.getCommandesPage(
+                query,
+                statutPaiement,
+                confirme,
+                dateRecherche,
+                pageable
+        );
+
+        // Éviter de rester sur une page qui n'existe plus après un filtrage.
+        if (commandesPage.getTotalPages() > 0
+                && page >= commandesPage.getTotalPages()) {
+
+            page = commandesPage.getTotalPages() - 1;
+
+            pageable = PageRequest.of(
+                    page,
+                    size,
+                    Sort.by(Sort.Direction.DESC, "id")
+            );
+
+            commandesPage = servCommande.getCommandesPage(
+                    query,
+                    statutPaiement,
+                    confirme,
+                    dateRecherche,
+                    pageable
+            );
+        }
+
+        int currentPage = commandesPage.getNumber();
+
+        int startPage = Math.max(0, currentPage - 2);
+
+        int endPage = Math.min(
+                commandesPage.getTotalPages() - 1,
+                currentPage + 2
+        );
+
+        model.addAttribute("startPage", startPage);
+        model.addAttribute("endPage", endPage);
+
+        model.addAttribute("commands", commandesPage.getContent());
+        model.addAttribute("commandesPage", commandesPage);
+        model.addAttribute("currentPage", page);
+        model.addAttribute("totalPages", commandesPage.getTotalPages());
+        model.addAttribute("totalElements", commandesPage.getTotalElements());
+        model.addAttribute("pageSize", size);
+
+        model.addAttribute("query", query);
+        model.addAttribute("statut", statutPaiement);
+        model.addAttribute("confirme", confirme);
+        model.addAttribute("dateRecherche", dateRecherche);
+
+        model.addAttribute("notif", servNotification.nbNotif());
+        model.addAttribute("cats", servProduit.getAllCats());
+
+        model.addAttribute("breadcrumbs", List.of(
+                "Gestion Commerciale",
+                "Commandes"
+        ));
+
+        return "gest/showCommandes";
+    }
+
+    /*@GetMapping
     public String showCommande(Model model) {
-        System.out.println("here1");
         List<Commande> commandeList = servCommande.getAllCommands();
-        System.out.println("here2");
         model.addAttribute("commands", commandeList);
         model.addAttribute("notif",
                 servNotification.nbNotif());
@@ -58,7 +146,7 @@ public class CommandeController {
         ));
 
         return "gest/showCommandes";
-    }
+    }*/
 
     @GetMapping("/{id}/details")
     public String commandeDetails(
@@ -317,11 +405,6 @@ public class CommandeController {
 
             int qteDispo =
                     servCommande.checkProductInStock(produit);
-
-            System.out.println(
-                    "la quantité disponible est : "
-                            + qteDispo
-            );
 
             if (qteDispo <= 0) {
 
