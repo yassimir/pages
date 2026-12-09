@@ -345,9 +345,9 @@
 
                 .add-form {
                     display: grid;
-                    grid-template-columns:minmax(0, 1fr) 190px 48px;
+                    grid-template-columns: minmax(180px, 1fr) 150px 160px 110px 48px;
                     gap: 11px;
-                    align-items: end
+                    align-items: end;
                 }
 
                 .field-label {
@@ -676,7 +676,8 @@
                     }
 
                     .add-form {
-                        grid-template-columns:1fr 150px 48px
+                        grid-template-columns: minmax(0, 1fr) 150px 150px 100px 45px;
+                        overflow-x: auto;
                     }
 
                     .add-card, .basket {
@@ -698,11 +699,19 @@
                     }
 
                     .add-form {
-                        grid-template-columns:1fr 78px 45px
+                        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+                    }
+
+                    .add-form .search-wrapper {
+                        grid-column: 1 / -1;
                     }
 
                     .add-form .field-label {
-                        white-space: nowrap
+                        white-space: normal;
+                    }
+
+                    .add-form .add-btn {
+                        width: 100%;
                     }
 
                     .basket-head {
@@ -739,31 +748,14 @@
                 <div class="add-card"><p class="card-label"><i class="fa fa-plus-circle"
                                                                style="color:var(--blue);margin-right:6px"></i> Ajouter un
                     produit au panier</p>
-                    <!--<form class="add-form" th:action="@{/gharnata/addToPanier-m}" method="post">
-                        <div>
-                            <label class="field-label" for="ref">Référence ou produit</label>
-                            <input list="codes" class="control" name="ref" id="ref" placeholder="Ex. CAR-MAR-001" required autofocus>
-                            <datalist id="codes">
-                                <th:block th:each="prodInfo : ${prodInfos}">
-                                    <option th:value="${prodInfo.ref}" th:text="${prodInfo.name}"></option>
-                                </th:block>
-                            </datalist>
-                        </div>
-                        <div>
-                            <label class="field-label" for="quant">Quantité</label>
-                            <input type="number" class="control" placeholder="Ex. 10"
-                                   name="quant" id="quant" min="1" required>
-                        </div>
-                        <button class="add-btn" type="submit" aria-label="Ajouter"><i class="fa fa-plus"></i></button>
-                    </form>-->
-                    <form class="add-form" th:action="@{/panier/addToPanier-m}" method="post" id="productSearchForm">
+                    <!--<form class="add-form" th:action="@{/panier/addToPanier-m}" method="post" id="productSearchForm">
                         <div class="search-wrapper">
                             <label class="field-label" for="searchProduct">Référence ou nom du produit</label>
                             <input type="text" class="control" id="searchProduct" placeholder="Référence ou nom du produit" autocomplete="off"
                                    required autofocus>
-                            <!-- ID du produit sélectionné -->
+                            &lt;!&ndash; ID du produit sélectionné &ndash;&gt;
                             <input type="hidden" id="productId" name="productId">
-                            <!-- Suggestions -->
+                            &lt;!&ndash; Suggestions &ndash;&gt;
                             <ul id="productSuggestions"
                                 class="list-group position-absolute w-100 mt-1 shadow-sm"
                                 style="z-index:1050;top:100%;left:0;max-height:200px;overflow-y:auto;">
@@ -774,6 +766,75 @@
                             <input type="number" class="control" placeholder="Ex. 10"
                                    name="quant" id="quant" min="1" required>
                         </div>
+                        <button class="add-btn" type="submit" aria-label="Ajouter">
+                            <i class="fa fa-plus"></i>
+                        </button>
+                    </form>-->
+                    <form class="add-form"
+                          th:action="@{/panier/addToPanier-m}"
+                          method="post"
+                          id="productSearchForm">
+
+                        <!-- Recherche du produit -->
+                        <div class="search-wrapper">
+                            <label class="field-label" for="searchProduct">
+                                Référence ou nom du produit
+                            </label>
+
+                            <input type="text"
+                                   class="control"
+                                   id="searchProduct"
+                                   placeholder="Référence ou nom du produit"
+                                   autocomplete="off"
+                                   required autofocus>
+
+                            <input type="hidden" id="productId" name="productId">
+
+                            <ul id="productSuggestions"
+                                class="list-group position-absolute w-100 mt-1 shadow-sm"
+                                style="z-index:1050;top:100%;left:0;max-height:200px;overflow-y:auto;">
+                            </ul>
+                        </div>
+
+                        <!-- Type de stock -->
+                        <div>
+                            <label class="field-label" for="typeStock">
+                                Type de stock
+                            </label>
+                            <select class="control" id="typeStock" name="typeStock" required>
+                                <option value="NORMAL" selected>Normal</option>
+                                <option value="CASSE">Cassé</option>
+                            </select>
+                        </div>
+
+                        <!-- Prix négocié : uniquement pour CASSE -->
+                        <div id="prixUnitaireContainer" style="display:none;">
+                            <label class="field-label" for="prixUnitaire">
+                                Prix négocié (DH)
+                            </label>
+                            <input type="number"
+                                   class="control"
+                                   id="prixUnitaire"
+                                   name="prixUnitaire"
+                                   min="0"
+                                   step="0.01"
+                                   placeholder="Prix négocié">
+                        </div>
+
+                        <!-- Quantité -->
+                        <div>
+                            <label class="field-label" for="quant">
+                                Quantité
+                            </label>
+                            <input type="number"
+                                   class="control"
+                                   placeholder="Ex. 10"
+                                   name="quant"
+                                   id="quant"
+                                   min="1"
+                                   required>
+                        </div>
+
                         <button class="add-btn" type="submit" aria-label="Ajouter">
                             <i class="fa fa-plus"></i>
                         </button>
@@ -803,6 +864,7 @@
                                 <th>Nº</th>
                                 <th>Référence</th>
                                 <th>Désignation</th>
+                                <th>Type de stock</th>
                                 <th>Quantité</th>
                                 <th>Prix unitaire</th>
                                 <th>Total</th>
@@ -816,8 +878,27 @@
                                     <td><a class="ref" th:href="@{/products/{id}/details(id=${item.produit.id})}"
                                            th:text="${item.produit.ref}"></a></td>
                                     <td class="name" th:text="${item.produit.name}"></td>
+
+                                    <td>
+                                        <span th:if="${item.typeStock != null and item.typeStock.name() == 'NORMAL'}"
+                                              class="badge badge-success">
+                                            Normal
+                                        </span>
+                                        <span th:if="${item.typeStock != null and item.typeStock.name() == 'CASSE'}"
+                                              class="badge badge-warning">
+                                            Cassé
+                                        </span>
+                                        <span th:if="${item.typeStock == null}"
+                                              class="badge badge-success">
+                                            Normal
+                                        </span>
+                                    </td>
+
                                     <td th:text="${item.quantite}"></td>
-                                    <td class="price" th:text="${item.produit.prixVente}"></td>
+
+                                    <td class="price"
+                                        th:text="${item.prixUnitaire != null ? item.prixUnitaire : item.produit.prixVente}">
+                                    </td>
                                     <td class="price" th:text="${item.montant}"></td>
                                     <td><a class="delete-btn" th:href="@{/panier/items/{id}/delete(id=${item.id})}"
                                            onclick="return confirm('Voulez vous vraiment supprimer cette ligne ?');"
@@ -825,7 +906,7 @@
                                 </tr>
                             </th:block>
                             <tr th:if="${items == null or #lists.isEmpty(items)}">
-                                <td colspan="7">
+                                <td colspan="8">
                                     <div class="empty-state"><i class="fa fa-shopping-basket"></i>
                                         <h3>Votre panier est vide</h3>
                                         <p>Ajoutez un produit pour commencer une commande.</p></div>
@@ -871,6 +952,27 @@
                     const suggestions = document.getElementById("productSuggestions");
                     const hiddenProductId = document.getElementById("productId");
                     const form = document.getElementById("productSearchForm");
+
+                    const typeStockSelect = document.getElementById("typeStock");
+                    const prixUnitaireContainer = document.getElementById("prixUnitaireContainer");
+                    const prixUnitaireInput = document.getElementById("prixUnitaire");
+
+                    // Afficher le prix négocié uniquement pour le stock cassé
+                    function updatePrixUnitaireField() {
+                        const isCasse = typeStockSelect.value === "CASSE";
+
+                        prixUnitaireContainer.style.display = isCasse ? "block" : "none";
+                        prixUnitaireInput.required = isCasse;
+
+                        if (!isCasse) {
+                            prixUnitaireInput.value = "";
+                        }
+                    }
+
+                    typeStockSelect.addEventListener("change", updatePrixUnitaireField);
+
+                   // Initialisation
+                    updatePrixUnitaireField();
 
                     // Permet d'attendre avant d'envoyer la requête
                     let searchTimeout;
