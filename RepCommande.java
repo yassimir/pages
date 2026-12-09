@@ -81,6 +81,11 @@ public interface RepCommande extends JpaRepository<Commande, Long> {
             @Param("dateRecherche") String dateRecherche,
             Pageable pageable
     );
+
+    long countByConfirmeFalse();
+
+    @EntityGraph(attributePaths = "client")
+    List<Commande> findTop5ByConfirmeFalseOrderByIdDesc();
 }
 
 /*public interface RepCommande extends JpaRepository<Commande, Long> {
