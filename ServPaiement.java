@@ -552,7 +552,7 @@ public class ServPaiement {
         }
 
         List<Commande> commandes =
-                repCommande.findAllByClientOrderByIdAsc(client);
+                repCommande.findAllByClientAndConfirmeTrueOrderByIdAsc(client);
 
         BigDecimal restePaiement = paiement.getMontant()
                 .subtract(getMontantAffecte(paiement));
@@ -657,7 +657,7 @@ public class ServPaiement {
         }
 
         return repCommande
-                .findAllByClientOrderByIdDesc(client)
+                .findAllByClientAndConfirmeTrueOrderByIdDesc(client)
                 .stream()
                 .map(this::getResteAPayer)
                 .filter(Objects::nonNull)
