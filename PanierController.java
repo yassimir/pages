@@ -8,14 +8,14 @@ import com.gharnata.service.ServCommande;
 import com.gharnata.service.ServNotification;
 import com.gharnata.service.ServPanier;
 import com.gharnata.service.ServProduit;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
+import com.gharnata.enums.TypeStock;
+import java.math.BigDecimal;
 
 @Controller
 @RequestMapping("/panier")
@@ -62,7 +62,7 @@ public class PanierController {
         }
         return"redirect:/products/"+id+"/details";
     }
-    @PostMapping("/addToPanier-m")
+    /*@PostMapping("/addToPanier-m")
     public String addToPanierM(@RequestParam("productId") Long productId, @RequestParam("quant") int quant, RedirectAttributes attributes){
         if(quant<=0){
             attributes.addFlashAttribute("error", "Veuillez choisir une quantité.");
@@ -98,6 +98,100 @@ public class PanierController {
             attributes.addFlashAttribute("error", "Problème lors de l'ajout au panier.");
         }
         return"redirect:/commands/new";
+    }*/
+    @PostMapping("/addToPanier-m")
+    public String addToPanierM(
+            @RequestParam("productId") Long productId,
+            @RequestParam("quant") int quant,
+            @RequestParam(defaultValue = "NORMAL") TypeStock typeStock,
+            @RequestParam(required = false) BigDecimal prixUnitaire,
+            RedirectAttributes attributes) {
+
+        if (quant <= 0) {
+            attributes.addFlashAttribute("error", "Veuillez choisir une quantité.");
+            return "redirect:/commands/new";
+        }
+
+        Produit produit = this.servProduit.getProductById(productId);
+
+        if (produit == null) {
+            attributes.addFlashAttribute("error", "Produit introuvable.");
+            return "redirect:/commands/new";
+        }
+
+        if (typeStock == null) {
+            typeStock = TypeStock.NORMAL;
+        }
+
+        // Le prix négocié est obligatoire pour le stock cassé.
+        if (typeStock == TypeStock.CASSE
+                && (prixUnitaire == null || prixUnitaire.signum() < 0)) {
+            attributes.addFlashAttribute(
+                    "error",
+                    "Veuillez saisir un prix négocié valide pour le stock cassé."
+            );
+            return "redirect:/commands/new";
+        }
+
+        Panier panier = servPanier.checkPanierExi();
+
+        // Vérifier le stock correspondant au type choisi.
+        int qteDispo = this.servCommande.checkProductInStock(produit, typeStock);
+
+        if (qteDispo == 0) {
+            attributes.addFlashAttribute(
+                    "error",
+                    "Le produit " + produit.getRef()
+                            + " est actuellement en rupture de stock (" + typeStock + ")."
+            );
+            attributes.addFlashAttribute("qteEnHold", 0);
+            return "redirect:/commands/new";
+        }
+
+        if (quant > qteDispo) {
+            int stockTotal = typeStock == TypeStock.CASSE
+                    ? produit.getQuantiteCassee()
+                    : produit.getQuantite();
+
+            int qteEnHold = stockTotal - qteDispo;
+
+            List<Commande> lcP = this.servCommande.findCommandProduitEx(produit);
+
+            attributes.addFlashAttribute(
+                    "error",
+                    "Il existe juste " + qteDispo
+                            + " pièce(s) de cette référence : "
+                            + produit.getRef() + " en stock (" + typeStock + ")."
+            );
+            attributes.addFlashAttribute("qteEnHold", qteEnHold);
+            attributes.addFlashAttribute("lcP", lcP);
+
+            return "redirect:/commands/new";
+        }
+
+        // Ajouter au panier avec le type de stock et le prix négocié.
+        // ServPanier regroupe automatiquement les lignes identiques.
+        PanierItems panierItem = this.servPanier.addPItem(
+                produit,
+                panier,
+                quant,
+                typeStock,
+                prixUnitaire
+        );
+
+        if (panierItem == null) {
+            attributes.addFlashAttribute(
+                    "error",
+                    "Problème lors de l'ajout au panier."
+            );
+        } else {
+            attributes.addFlashAttribute(
+                    "success",
+                    quant + " " + produit.getName() + " ajouté(s) au panier."
+            );
+        }
+
+        return "redirect:/commands/new";
     }
     @GetMapping("/delete-item-panier/{id}")
     public String deleteItem(@PathVariable("id") int id){
