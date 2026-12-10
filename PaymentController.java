@@ -153,6 +153,8 @@ public class PaymentController {
                 q, status, method, pageable
         );
 
+        ajouterStatistiquesPaiements(model);
+
         model.addAttribute("payments", paiements);
         model.addAttribute("pageNumbers", construirePagination(paiements));
         model.addAttribute("q", q);
@@ -441,5 +443,9 @@ public class PaymentController {
             attributes.addFlashAttribute("error", e.getMessage());
             return retour;
         }
+    }
+
+    private void ajouterStatistiquesPaiements(Model model) {
+        model.addAllAttributes(servPaiement.obtenirStatistiquesPaiements());
     }
 }

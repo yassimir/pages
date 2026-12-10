@@ -771,13 +771,13 @@
                     <div class="stat-card">
                         <div class="stat-icon green"><i class="fa fa-line-chart"></i></div>
                         <div><span class="stat-label">Reçu ce mois</span><strong class="stat-value"
-                                                                                 th:text="${currentMonthTotal != null ? currentMonthTotal : '0,00 DH'}">0,00
+                                                                                 th:text="${currentMonthTotal != null ? #numbers.formatDecimal(currentMonthTotal, 1, 'WHITESPACE', 2, 'COMMA') + ' DH' : '0,00 DH'}">0,00
                             DH</strong><span class="stat-note">Encaissements confirmés</span></div>
                     </div>
                     <div class="stat-card">
                         <div class="stat-icon orange"><i class="fa fa-clock-o"></i></div>
                         <div><span class="stat-label">À confirmer</span><strong class="stat-value"
-                                                                                th:text="${pendingTotal != null ? pendingTotal : '0,00 DH'}">0,00
+                                                                                th:text="${pendingTotal != null ? #numbers.formatDecimal(pendingTotal, 1, 'WHITESPACE', 2, 'COMMA') + ' DH' : '0,00 DH'}">0,00
                             DH</strong><span class="stat-note"
                                              th:text="${pendingCount != null ? pendingCount + ' paiement(s)' : 'En attente de validation'}">En attente de validation</span>
                         </div>
@@ -785,7 +785,7 @@
                     <div class="stat-card">
                         <div class="stat-icon blue"><i class="fa fa-check-circle"></i></div>
                         <div><span class="stat-label">Confirmés</span><strong class="stat-value"
-                                                                              th:text="${confirmedTotal != null ? confirmedTotal : '0,00 DH'}">0,00
+                                                                              th:text="${confirmedTotal != null ? #numbers.formatDecimal(confirmedTotal, 1, 'WHITESPACE', 2, 'COMMA') + ' DH' : '0,00 DH'}">0,00
                             DH</strong><span class="stat-note">Total historique</span></div>
                     </div>
                     <div class="stat-card">
