@@ -1085,6 +1085,17 @@
                             event.preventDefault();
                             alert("Veuillez sélectionner un produit dans la liste.");
                             searchInput.focus();
+                            return;
+                        }
+
+                        if (typeStockSelect.value === "CASSE") {
+                            const prix = prixUnitaireInput.value.trim();
+
+                            if (prix === "" || Number(prix) < 0 || !Number.isFinite(Number(prix))) {
+                                event.preventDefault();
+                                alert("Veuillez saisir un prix négocié valide.");
+                                prixUnitaireInput.focus();
+                            }
                         }
                     });
                 });
