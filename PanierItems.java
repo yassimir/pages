@@ -1,5 +1,6 @@
 package com.gharnata.entity;
 
+import com.gharnata.enums.TypeStock;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -22,6 +23,13 @@ public class PanierItems {
     private Produit produit;
     @Column(name = "quantite")
     private int quantite;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "type_stock", nullable = false, length = 10,
+            columnDefinition = "varchar(10) default 'NORMAL'")
+    private TypeStock typeStock = TypeStock.NORMAL;
+
+    @Column(name = "prix_unitaire", precision = 12, scale = 2)
+    private BigDecimal prixUnitaire;
     @Column(name = "montant", precision = 12, scale = 2)
     private BigDecimal montant = BigDecimal.ZERO;
     @ManyToOne
@@ -66,5 +74,21 @@ public class PanierItems {
 
     public void setPanier(Panier panier) {
         this.panier = panier;
+    }
+
+    public TypeStock getTypeStock() {
+        return typeStock;
+    }
+
+    public void setTypeStock(TypeStock typeStock) {
+        this.typeStock = typeStock;
+    }
+
+    public BigDecimal getPrixUnitaire() {
+        return prixUnitaire;
+    }
+
+    public void setPrixUnitaire(BigDecimal prixUnitaire) {
+        this.prixUnitaire = prixUnitaire;
     }
 }
