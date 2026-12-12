@@ -98,6 +98,12 @@ public interface RepProduit extends JpaRepository<Produit, Long> {
             Pageable pageable
     );
 
+    long countByQuantiteLessThanEqual(int quantite);
+
+    List<Produit> findTop5ByQuantiteLessThanEqualOrderByQuantiteAscIdAsc(
+            int quantite
+    );
+
     /*
     @Query(
             value = """
