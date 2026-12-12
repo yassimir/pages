@@ -1,5 +1,6 @@
 package com.gharnata.entity;
 
+import com.gharnata.enums.TypeStock;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -19,6 +20,10 @@ public class LigneCommande {
     private long id;
     @Column(name = "quantite")
     private int quantity;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "type_stock", nullable = false, length = 10,
+            columnDefinition = "varchar(10) default 'NORMAL'")
+    private TypeStock typeStock = TypeStock.NORMAL;
     @JoinColumn(name = "idProduit")
     private long productId;
     @Column(name = "reference")
@@ -95,5 +100,13 @@ public class LigneCommande {
 
     public void setCommande(Commande commande) {
         this.commande = commande;
+    }
+
+    public TypeStock getTypeStock() {
+        return typeStock;
+    }
+
+    public void setTypeStock(TypeStock typeStock) {
+        this.typeStock = typeStock;
     }
 }
