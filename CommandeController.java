@@ -1,6 +1,7 @@
 package com.gharnata.controller;
 import com.gharnata.entity.*;
 import com.gharnata.entity.dto.ProductDTO;
+import com.gharnata.enums.TypeStock;
 import com.gharnata.service.*;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -17,6 +18,8 @@ import com.gharnata.enums.StatutPaiement;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 @Controller
 @RequestMapping("/commands")
 public class CommandeController {
@@ -245,6 +248,76 @@ public class CommandeController {
             return "redirect:/commands/pass-commande";
         }
 
+
+        // Vérifier les stocks disponibles avant de créer la commande.
+        // Regrouper les quantités par produit et type de stock.
+        Map<String, Integer> quantitesPanier = new HashMap<>();
+
+        for (PanierItems item : panierItems) {
+
+            if (item == null || item.getProduit() == null
+                    || item.getQuantite() <= 0) {
+                continue;
+            }
+
+            TypeStock typeStock = item.getTypeStock() != null
+                    ? item.getTypeStock()
+                    : TypeStock.NORMAL;
+
+            String cle = item.getProduit().getId() + "_" + typeStock;
+
+            quantitesPanier.merge(
+                    cle,
+                    item.getQuantite(),
+                    Integer::sum
+            );
+        }
+
+        for (PanierItems item : panierItems) {
+
+            if (item == null || item.getProduit() == null
+                    || item.getQuantite() <= 0) {
+                continue;
+            }
+
+            TypeStock typeStock = item.getTypeStock() != null
+                    ? item.getTypeStock()
+                    : TypeStock.NORMAL;
+
+            String cle = item.getProduit().getId() + "_" + typeStock;
+
+            // Vérifier chaque combinaison produit/type une seule fois.
+            if (!quantitesPanier.containsKey(cle)) {
+                continue;
+            }
+
+            int quantiteDemandee = quantitesPanier.remove(cle);
+
+            int quantiteDisponible =
+                    servCommande.checkProductInStock(
+                            item.getProduit(),
+                            typeStock
+                    );
+
+            if (quantiteDemandee > quantiteDisponible) {
+
+                attributes.addFlashAttribute(
+                        "error",
+                        "Stock insuffisant pour le produit "
+                                + item.getProduit().getRef()
+                                + " ("
+                                + typeStock
+                                + "). Quantité demandée : "
+                                + quantiteDemandee
+                                + ", disponible : "
+                                + quantiteDisponible
+                );
+
+                return "redirect:/commands/new";
+            }
+        }
+
+
         try {
 
             Client clientExistant =
@@ -358,7 +431,7 @@ public class CommandeController {
         return "redirect:/commands";
     }
 
-    @PostMapping("/add-prd-to-command")
+    /*@PostMapping("/add-prd-to-command")
     public String addPToCmd(
             @RequestParam String ref,
             @RequestParam long id,
@@ -474,7 +547,132 @@ public class CommandeController {
 
             return "redirect:/commands/"+id+"/details";
         }
+    }*/
+
+
+    @PostMapping("/add-prd-to-command")
+    public String addPToCmd(
+            @RequestParam String ref,
+            @RequestParam long id,
+            @RequestParam int qte,
+            @RequestParam(defaultValue = "NORMAL") TypeStock typeStock,
+            @RequestParam(required = false) BigDecimal prixUnitaire,
+            RedirectAttributes attributes) {
+
+        if (qte <= 0) {
+            attributes.addFlashAttribute(
+                    "error",
+                    "Veuillez choisir une quantité."
+            );
+            return "redirect:/commands/" + id + "/details";
+        }
+
+        if (typeStock == null) {
+            typeStock = TypeStock.NORMAL;
+        }
+
+        if (typeStock == TypeStock.CASSE
+                && (prixUnitaire == null
+                || prixUnitaire.signum() < 0)) {
+
+            attributes.addFlashAttribute(
+                    "error",
+                    "Veuillez saisir un prix négocié valide pour le produit cassé."
+            );
+
+            return "redirect:/commands/" + id + "/details";
+        }
+
+        Produit produit = servProduit.getProductByRef(ref);
+        Commande commande = servCommande.findCommandById(id);
+
+        if (commande == null) {
+            attributes.addFlashAttribute(
+                    "error",
+                    "La commande est introuvable."
+            );
+            return "redirect:/commands";
+        }
+
+        if (produit == null) {
+            attributes.addFlashAttribute(
+                    "error",
+                    "Le produit est introuvable."
+            );
+            return "redirect:/commands/" + id + "/details";
+        }
+
+        try {
+            int qteDispo = servCommande.checkProductInStock(
+                    produit,
+                    typeStock
+            );
+
+            if (qteDispo <= 0) {
+                attributes.addFlashAttribute(
+                        "error",
+                        "Le produit " + produit.getRef()
+                                + " est actuellement en rupture de stock pour ce type."
+                );
+
+                attributes.addFlashAttribute("qteEnHold", 0);
+
+                return "redirect:/commands/" + id + "/details";
+            }
+
+            if (qte > qteDispo) {
+
+                int stockTotal = typeStock == TypeStock.CASSE
+                        ? produit.getQuantiteCassee()
+                        : produit.getQuantite();
+
+                int qteEnHold = stockTotal - qteDispo;
+
+                List<Commande> commandesProduit =
+                        servCommande.findCommandProduitEx(produit);
+
+                attributes.addFlashAttribute(
+                        "error",
+                        "Il existe juste " + qteDispo
+                                + " pièce(s) de cette référence : "
+                                + produit.getRef() + " disponibles dans ce stock."
+                );
+
+                attributes.addFlashAttribute(
+                        "qteEnHold",
+                        qteEnHold
+                );
+
+                attributes.addFlashAttribute(
+                        "lcP",
+                        commandesProduit
+                );
+
+                return "redirect:/commands/" + id + "/details";
+            }
+
+            servCommande.addOneLCom(
+                    commande,
+                    produit,
+                    qte,
+                    typeStock,
+                    prixUnitaire
+            );
+
+            return "redirect:/commands/" + id + "/details";
+
+        } catch (IllegalArgumentException
+                 | IllegalStateException e) {
+
+            attributes.addFlashAttribute(
+                    "error",
+                    e.getMessage()
+            );
+
+            return "redirect:/commands/" + id + "/details";
+        }
     }
+
 
     @GetMapping("/confirme-cmd/{p}/{id}")
     public String valideCmd(
