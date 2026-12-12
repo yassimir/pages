@@ -86,6 +86,10 @@ public interface RepCommande extends JpaRepository<Commande, Long> {
 
     @EntityGraph(attributePaths = "client")
     List<Commande> findTop5ByConfirmeFalseOrderByIdDesc();
+
+    List<Commande> findAllByClientAndConfirmeTrueOrderByIdDesc(Client client);
+
+    List<Commande> findAllByClientAndConfirmeTrueOrderByIdAsc(Client client);
 }
 
 /*public interface RepCommande extends JpaRepository<Commande, Long> {
