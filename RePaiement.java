@@ -10,7 +10,9 @@ import org.springframework.data.jpa.repository.*;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -70,6 +72,63 @@ public interface RePaiement extends
     List<Paiement> findPaiementsArrivesAEcheance(
             @Param("date") LocalDate date
     );
+
+    // Total des paiements actifs et confirmés
+    @Query("""
+    SELECT COALESCE(SUM(p.montant), 0)
+    FROM Paiement p
+    WHERE p.actif = true
+    AND p.confirmed = true
+    """)
+    BigDecimal calculerTotalConfirme();
+
+    // Total des paiements actifs en attente de confirmation
+    @Query("""
+    SELECT COALESCE(SUM(p.montant), 0)
+    FROM Paiement p
+    WHERE p.actif = true
+    AND p.confirmed = false
+    """)
+    BigDecimal calculerTotalEnAttente();
+
+    // Nombre de paiements actifs en attente de confirmation
+    @Query("""
+    SELECT COUNT(p)
+    FROM Paiement p
+    WHERE p.actif = true
+    AND p.confirmed = false
+    """)
+    Long compterPaiementsEnAttente();
+
+    // Total des paiements actifs et confirmés créés pendant une période
+    @Query("""
+    SELECT COALESCE(SUM(p.montant), 0)
+    FROM Paiement p
+    WHERE p.actif = true
+    AND p.confirmed = true
+    AND p.createdAt >= :debut
+    AND p.createdAt < :fin
+    """)
+    BigDecimal calculerTotalConfirmeEntre(
+            @Param("debut") LocalDateTime debut,
+            @Param("fin") LocalDateTime fin
+    );
+
+    // Nombre de paiements actifs créés pendant une période
+    @Query("""
+    SELECT COUNT(p)
+    FROM Paiement p
+    WHERE p.actif = true
+    AND p.createdAt >= :debut
+    AND p.createdAt < :fin
+    """)
+    Long compterPaiementsActifsEntre(
+            @Param("debut") LocalDateTime debut,
+            @Param("fin") LocalDateTime fin
+    );
+
+    @EntityGraph(attributePaths = "client")
+    List<Paiement> findTop5ByOrderByIdDesc();
 }
 
 /*public interface RePaiement extends JpaRepository<Paiement, Long> {
