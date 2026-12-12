@@ -26,6 +26,11 @@ public class Produit {
     @Column(name = "quantite", nullable = false)
     @Check(constraints = "quantite >= 0")
     private int quantite;
+
+    @Column(name = "quantite_cassee", nullable = false)
+    @Check(constraints = "quantite_cassee >= 0")
+    private int quantiteCassee;
+
     @Column(name = "reference", nullable = false, unique = true)
     private String ref;
     @Column(name = "couleur")
@@ -99,5 +104,17 @@ public class Produit {
 
     public void setCategorie(Categorie categorie) {
         this.categorie = categorie;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public int getQuantiteCassee() {
+        return quantiteCassee;
+    }
+
+    public void setQuantiteCassee(int quantiteCassee) {
+        this.quantiteCassee = quantiteCassee;
     }
 }
