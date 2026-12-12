@@ -2,6 +2,7 @@ package com.gharnata.service;
 
 import com.gharnata.entity.*;
 import com.gharnata.entity.dto.ProductDTO;
+import com.gharnata.enums.TypeStock;
 import com.gharnata.repository.RepCategory;
 import com.gharnata.repository.RepCommande;
 import com.gharnata.repository.RepImage;
@@ -142,7 +143,7 @@ public class ServProduit {
         }
     }
 
-    public void confirmeCmd(Commande c, List<LigneCommande> lLC) {
+   /* public void confirmeCmd(Commande c, List<LigneCommande> lLC) {
         SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy");
         int i= 0;
         for (LigneCommande lc : lLC){
@@ -157,11 +158,99 @@ public class ServProduit {
         c.setConfirme(true);
         c.setDateConfirmation(sdf.format(new Date()));
         this.repCommande.save(c);
-        /*Compte cmpt = this.servClient.getCmptById(c.getClient().getCompte().getId());
-        cmpt.setCredit(cmpt.getCredit()+c.getMontantHT());
-        this.servClient.saveCmpt(cmpt);*/
+    }*/
 
+    @Transactional
+    public void confirmeCmd(Commande c, List<LigneCommande> lLC) {
+
+        if (c == null) {
+            throw new IllegalArgumentException(
+                    "La commande est introuvable."
+            );
+        }
+
+        if (c.isConfirme()) {
+            throw new IllegalStateException(
+                    "Cette commande est déjà confirmée."
+            );
+        }
+
+        if (lLC == null || lLC.isEmpty()) {
+            throw new IllegalStateException(
+                    "Impossible de confirmer une commande sans produits."
+            );
+        }
+
+        // Première passe : vérifier tous les stocks avant toute modification.
+        for (LigneCommande lc : lLC) {
+
+            if (lc == null || lc.getQuantity() <= 0) {
+                throw new IllegalStateException(
+                        "Une ligne de commande contient une quantité invalide."
+                );
+            }
+
+            Produit p = this.getProductById(lc.getProductId());
+
+            if (p == null) {
+                throw new IllegalStateException(
+                        "Un produit de la commande est introuvable."
+                );
+            }
+
+            TypeStock typeStock = lc.getTypeStock() != null
+                    ? lc.getTypeStock()
+                    : TypeStock.NORMAL;
+
+            int stockDisponible = typeStock == TypeStock.CASSE
+                    ? p.getQuantiteCassee()
+                    : p.getQuantite();
+
+            if (lc.getQuantity() > stockDisponible) {
+                throw new IllegalStateException(
+                        "Stock insuffisant pour le produit "
+                                + p.getRef()
+                                + " (" + typeStock + "). Disponible : "
+                                + stockDisponible
+                                + ", demandé : "
+                                + lc.getQuantity()
+                );
+            }
+        }
+
+        // Deuxième passe : décrémenter le bon stock.
+        for (LigneCommande lc : lLC) {
+
+            Produit p = this.getProductById(lc.getProductId());
+
+            TypeStock typeStock = lc.getTypeStock() != null
+                    ? lc.getTypeStock()
+                    : TypeStock.NORMAL;
+
+            if (typeStock == TypeStock.CASSE) {
+                p.setQuantiteCassee(
+                        p.getQuantiteCassee() - lc.getQuantity()
+                );
+            } else {
+                p.setQuantite(
+                        p.getQuantite() - lc.getQuantity()
+                );
+            }
+
+            Produit produitEnregistre = this.addProduit(p);
+
+            // Les notifications de stock existantes restent conservées.
+            this.servNotification.updateNotif(produitEnregistre);
+        }
+
+        SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy");
+
+        c.setConfirme(true);
+        c.setDateConfirmation(sdf.format(new Date()));
+
+        this.repCommande.save(c);
     }
+
 
     @Transactional
     public void deleteAllById(List<Long> ids) {
