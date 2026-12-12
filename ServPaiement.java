@@ -810,6 +810,12 @@ public class ServPaiement {
 
             Commande commande = paiement.getCommande();
 
+            if (!commande.isConfirme()) {
+                throw new IllegalStateException(
+                        "Impossible de confirmer un paiement lié à une commande non confirmée."
+                );
+            }
+
             BigDecimal reste = getResteAPayer(commande);
 
             if (paiement.getMontant().compareTo(reste) > 0) {
