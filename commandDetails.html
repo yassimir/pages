@@ -794,6 +794,25 @@
                     color: #46526b
                 }
 
+                .stock-type {
+                    display: inline-block;
+                    padding: 5px 9px;
+                    border-radius: 6px;
+                    font-size: 10px;
+                    font-weight: 700;
+                    white-space: nowrap;
+                }
+
+                .stock-normal {
+                    background: #edf3ff;
+                    color: #2455a4;
+                }
+
+                .stock-casse {
+                    background: #fff5df;
+                    color: #a56a00;
+                }
+
                 @media (max-width: 900px) {
                     .info-grid {
                         grid-template-columns:1fr 1fr
@@ -1002,6 +1021,7 @@
                                 <tr>
                                     <th>Référence</th>
                                     <th>Désignation</th>
+                                    <th>Type de stock</th>
                                     <th>Quantité</th>
                                     <th>Prix unitaire</th>
                                     <th>Montant HT</th>
@@ -1012,18 +1032,35 @@
                                 <th:block th:each="ligne : ${lignes}">
                                     <tr>
                                         <td th:text="${ligne.ref}"></td>
+
                                         <td class="line-name" th:text="${ligne.productName}"></td>
+
+                                        <td>
+                                            <span class="stock-type"
+                                                  th:classappend="${ligne.typeStock != null and ligne.typeStock.name() == 'CASSE'} ? ' stock-casse' : ' stock-normal'"
+                                                  th:text="${ligne.typeStock != null and ligne.typeStock.name() == 'CASSE'} ? 'Stock cassé' : 'Stock normal'">
+                                            </span>
+                                        </td>
+
                                         <td th:text="${ligne.quantity}"></td>
+
                                         <td th:text="${ligne.prixVente}"></td>
+
                                         <td class="amount" th:text="${ligne.montant}"></td>
-                                        <td><a class="delete-line" th:if="${!commande.isConfirme()}"
+
+                                        <td>
+                                            <a class="delete-line"
+                                               th:if="${!commande.isConfirme()}"
                                                th:href="@{/commands/delete-ligne-commande/{id}(id=${ligne.id})}"
                                                onclick="return confirm('Voulez vous vraiment supprimer cet ligne ?');"
-                                               aria-label="Supprimer la ligne"><i class="fa fa-trash"></i></a></td>
+                                               aria-label="Supprimer la ligne">
+                                                <i class="fa fa-trash"></i>
+                                            </a>
+                                        </td>
                                     </tr>
                                 </th:block>
                                 <tr th:if="${!commande.isConfirme()}">
-                                    <td colspan="5"></td>
+                                    <td colspan="6"></td>
                                     <td>
                                         <button class="add-line" type="button" data-toggle="modal" data-target="#addProdd"
                                                 aria-label="Ajouter une ligne"><i class="fa fa-plus"></i></button>
@@ -1054,7 +1091,7 @@
             </section>
         </th:block>
         <th:block th:fragment="modals">
-            <div class="modal fade" id="addProdd" tabindex="-1">
+            <!--<div class="modal fade" id="addProdd" tabindex="-1">
                 <div class="modal-dialog modal-dialog-centered">
                     <div class="modal-content">
                         <div class="modal-header"><h4 class="modal-title"
@@ -1089,7 +1126,129 @@
                         </form>
                     </div>
                 </div>
+            </div>-->
+
+            <div class="modal fade" id="addProdd" tabindex="-1">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+
+                        <div class="modal-header">
+                            <h4 class="modal-title"
+                                th:text="${'Ajouter un produit à la commande nº '+commande.id}">
+                            </h4>
+                            <button type="button" class="close" data-dismiss="modal">
+                                &times;
+                            </button>
+                        </div>
+
+                        <form method="post"
+                              role="form"
+                              th:action="@{/commands/add-prd-to-command}">
+
+                            <input type="hidden" name="id" th:value="${commande.id}">
+
+                            <div class="modal-body">
+
+                                <!-- Produit -->
+                                <div class="field">
+                                    <label class="field-label" for="p">Produit</label>
+
+                                    <input list="refs"
+                                           class="control"
+                                           name="ref"
+                                           id="p"
+                                           placeholder="Référence..."
+                                           required
+                                           autofocus>
+
+                                    <datalist id="refs">
+                                        <th:block th:each="pI : ${prodInfo}">
+                                            <option th:value="${pI.ref}"
+                                                    th:text="${pI.name}">
+                                            </option>
+                                        </th:block>
+                                    </datalist>
+                                </div>
+
+                                <!-- Type de stock -->
+                                <div class="field">
+                                    <label class="field-label" for="typeStock">
+                                        Type de stock
+                                    </label>
+
+                                    <select class="control"
+                                            name="typeStock"
+                                            id="typeStock"
+                                            onchange="updateStockPriceField()"
+                                            required>
+
+                                        <option value="NORMAL" selected>
+                                            Stock normal
+                                        </option>
+
+                                        <option value="CASSE">
+                                            Stock cassé
+                                        </option>
+
+                                    </select>
+                                </div>
+
+                                <!-- Prix négocié -->
+                                <div class="field"
+                                     id="prixCasseContainer"
+                                     style="display:none;">
+
+                                    <label class="field-label" for="prixUnitaire">
+                                        Prix négocié unitaire (DH)
+                                    </label>
+
+                                    <input type="number"
+                                           class="control"
+                                           name="prixUnitaire"
+                                           id="prixUnitaire"
+                                           min="0"
+                                           step="0.01"
+                                           placeholder="Ex. 25.00">
+
+                                    <small style="color:#7e889d;">
+                                        Ce prix sera appliqué à toutes les unités de cette ligne.
+                                    </small>
+                                </div>
+
+                                <!-- Quantité -->
+                                <div class="field">
+                                    <label class="field-label" for="qte">
+                                        Quantité
+                                    </label>
+
+                                    <input type="number"
+                                           class="control"
+                                           placeholder="Quantité"
+                                           name="qte"
+                                           id="qte"
+                                           min="1"
+                                           required>
+                                </div>
+
+                            </div>
+
+                            <div class="modal-footer">
+                                <button type="button"
+                                        class="btn btn-light"
+                                        data-dismiss="modal">
+                                    Annuler
+                                </button>
+
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fa fa-plus"></i> Ajouter
+                                </button>
+                            </div>
+
+                        </form>
+                    </div>
+                </div>
             </div>
+
             <div class="modal fade" id="genBon" tabindex="-1">
                 <div class="modal-dialog modal-dialog-centered">
                     <div class="modal-content">
@@ -1283,6 +1442,28 @@
                             }
                         });
                     }
+                });
+                function updateStockPriceField() {
+
+                    const typeStock = document.getElementById('typeStock');
+                    const container = document.getElementById('prixCasseContainer');
+                    const prix = document.getElementById('prixUnitaire');
+
+                    if (!typeStock || !container || !prix) return;
+
+                    const isCasse = typeStock.value === 'CASSE';
+
+                    container.style.display = isCasse ? 'block' : 'none';
+
+                    prix.required = isCasse;
+
+                    if (!isCasse) {
+                        prix.value = '';
+                    }
+                }
+
+                document.addEventListener('DOMContentLoaded', function () {
+                    updateStockPriceField();
                 });
             </script>
         </th:block>
