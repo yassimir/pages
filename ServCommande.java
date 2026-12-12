@@ -3,6 +3,7 @@ package com.gharnata.service;
 
 import com.gharnata.entity.*;
 import com.gharnata.enums.StatutPaiement;
+import com.gharnata.enums.TypeStock;
 import com.gharnata.repository.*;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -209,6 +210,108 @@ public class ServCommande {
 
             Produit produit = panierItem.getProduit();
 
+            TypeStock typeStock = panierItem.getTypeStock();
+
+            if (typeStock == null) {
+                typeStock = TypeStock.NORMAL;
+            }
+
+            BigDecimal prixUnitaire = panierItem.getPrixUnitaire();
+
+            // Compatibilité avec les anciens articles du panier
+            if (prixUnitaire == null
+                    && typeStock == TypeStock.NORMAL) {
+
+                prixUnitaire = produit.getPrixVente();
+            }
+
+            if (prixUnitaire == null
+                    || prixUnitaire.compareTo(BigDecimal.ZERO) < 0) {
+
+                throw new IllegalStateException(
+                        "Le prix unitaire est invalide pour le produit : "
+                                + produit.getName()
+                );
+            }
+
+            // Un produit normal doit conserver son prix habituel
+            if (typeStock == TypeStock.NORMAL) {
+                prixUnitaire = produit.getPrixVente();
+            }
+
+            // Une ligne cassée doit avoir son prix négocié
+            if (typeStock == TypeStock.CASSE
+                    && panierItem.getPrixUnitaire() == null) {
+
+                throw new IllegalStateException(
+                        "Le prix négocié du produit cassé est obligatoire : "
+                                + produit.getName()
+                );
+            }
+
+            LigneCommande lc = new LigneCommande();
+
+            lc.setCommande(commande);
+            lc.setQuantity(panierItem.getQuantite());
+
+            // Snapshot historique du produit
+            lc.setProductId(produit.getId());
+            lc.setProductName(produit.getName());
+            lc.setRef(produit.getRef());
+
+            // Prix réellement appliqué à cette ligne
+            lc.setPrixVente(prixUnitaire);
+
+            // Type de stock utilisé
+            lc.setTypeStock(typeStock);
+
+            BigDecimal montantLigne = prixUnitaire.multiply(
+                    BigDecimal.valueOf(panierItem.getQuantite())
+            );
+
+            lc.setMontant(montantLigne);
+
+            repLigneCommand.save(lc);
+
+            nombreLignes++;
+            montant = montant.add(montantLigne);
+        }
+
+        recalculerTotaux(commande, montant);
+
+        return nombreLignes;
+    }
+    /*@Transactional
+    public int saveLCom(
+            Commande commande,
+            List<PanierItems> panierItems) {
+
+        if (commande == null) {
+            throw new IllegalArgumentException(
+                    "La commande est obligatoire."
+            );
+        }
+
+        if (panierItems == null || panierItems.isEmpty()) {
+            return 0;
+        }
+
+        int nombreLignes = 0;
+        BigDecimal montant = BigDecimal.ZERO;
+
+        for (PanierItems panierItem : panierItems) {
+
+            if (panierItem == null
+                    || panierItem.getProduit() == null) {
+                continue;
+            }
+
+            if (panierItem.getQuantite() <= 0) {
+                continue;
+            }
+
+            Produit produit = panierItem.getProduit();
+
             LigneCommande lc = new LigneCommande();
 
             lc.setCommande(commande);
@@ -233,7 +336,7 @@ public class ServCommande {
         recalculerTotaux(commande, montant);
 
         return nombreLignes;
-    }
+    }*/
 
     private void recalculerTotaux(
             Commande commande,
@@ -400,6 +503,25 @@ public class ServCommande {
             Produit produit,
             int quantite) {
 
+        // Ancien comportement : ajout de stock normal
+        addOneLCom(
+                commande,
+                produit,
+                quantite,
+                TypeStock.NORMAL,
+                produit != null ? produit.getPrixVente() : null
+        );
+    }
+
+
+    @Transactional
+    public void addOneLCom(
+            Commande commande,
+            Produit produit,
+            int quantite,
+            TypeStock typeStock,
+            BigDecimal prixUnitaire) {
+
         if (commande == null || produit == null) {
 
             throw new IllegalArgumentException(
@@ -414,9 +536,130 @@ public class ServCommande {
             );
         }
 
-        /*
-         * Une commande totalement payée est verrouillée.
-         */
+        if (typeStock == null) {
+            typeStock = TypeStock.NORMAL;
+        }
+
+        if (commande.getStatutPaiement()
+                == StatutPaiement.PAYEE) {
+
+            throw new IllegalStateException(
+                    "Une commande entièrement payée "
+                            + "ne peut plus être modifiée."
+            );
+        }
+
+        if (typeStock == TypeStock.NORMAL) {
+            prixUnitaire = produit.getPrixVente();
+        }
+
+        if (prixUnitaire == null
+                || prixUnitaire.compareTo(BigDecimal.ZERO) < 0) {
+
+            throw new IllegalArgumentException(
+                    "Le prix unitaire est invalide."
+            );
+        }
+
+        List<LigneCommande> lignes =
+                repLigneCommand.findAllByCommande(commande);
+
+        // Chercher une ligne identique :
+        // même produit, même type de stock et même prix
+        for (LigneCommande ligne : lignes) {
+
+            TypeStock typeLigne = ligne.getTypeStock();
+
+            if (typeLigne == null) {
+                typeLigne = TypeStock.NORMAL;
+            }
+
+            if (Objects.equals(
+                    ligne.getProductId(),
+                    produit.getId())
+                    && typeLigne == typeStock
+                    && ligne.getPrixVente() != null
+                    && ligne.getPrixVente().compareTo(prixUnitaire) == 0) {
+
+                int nouvelleQuantite =
+                        ligne.getQuantity() + quantite;
+
+                ligne.setQuantity(nouvelleQuantite);
+
+                ligne.setMontant(
+                        prixUnitaire.multiply(
+                                BigDecimal.valueOf(nouvelleQuantite)
+                        )
+                );
+
+                repLigneCommand.save(ligne);
+
+                BigDecimal nouveauHT =
+                        commande.getMontantHT().add(
+                                prixUnitaire.multiply(
+                                        BigDecimal.valueOf(quantite)
+                                )
+                        );
+
+                recalculerTotaux(commande, nouveauHT);
+
+                servPaiement.mettreAJourStatutPaiement(commande);
+
+                return;
+            }
+        }
+
+        // Créer une nouvelle ligne
+        LigneCommande ligne = new LigneCommande();
+
+        ligne.setQuantity(quantite);
+        ligne.setCommande(commande);
+
+        ligne.setRef(produit.getRef());
+        ligne.setProductName(produit.getName());
+        ligne.setProductId(produit.getId());
+
+        ligne.setPrixVente(prixUnitaire);
+        ligne.setTypeStock(typeStock);
+
+        BigDecimal montant = prixUnitaire.multiply(
+                BigDecimal.valueOf(quantite)
+        );
+
+        ligne.setMontant(montant);
+
+        repLigneCommand.save(ligne);
+
+        BigDecimal nouveauHT =
+                commande.getMontantHT().add(montant);
+
+        recalculerTotaux(commande, nouveauHT);
+
+        servPaiement.mettreAJourStatutPaiement(commande);
+    }
+
+    /*@Transactional
+    public void addOneLCom(
+            Commande commande,
+            Produit produit,
+            int quantite) {
+
+        if (commande == null || produit == null) {
+
+            throw new IllegalArgumentException(
+                    "Commande ou produit invalide."
+            );
+        }
+
+        if (quantite <= 0) {
+
+            throw new IllegalArgumentException(
+                    "La quantité doit être supérieure à zéro."
+            );
+        }
+
+        //Une commande totalement payée est verrouillée.
+
         if (commande.getStatutPaiement()
                 == StatutPaiement.PAYEE) {
 
@@ -461,12 +704,11 @@ public class ServCommande {
 
         recalculerTotaux(commande, nouveauHT);
 
-        /*
-         * Si la commande était partiellement payée,
-         * elle le reste après ajout d'une ligne.
-         */
+
+         //Si la commande était partiellement payée,
+         //elle le reste après ajout d'une ligne.
         servPaiement.mettreAJourStatutPaiement(commande);
-    }
+    }*/
 
     // ---------------------------------------------------------
     // Gestion du stock / anciennes fonctions
@@ -483,7 +725,62 @@ public class ServCommande {
                 .findAllByProductId(produit.getId());
     }
 
+
     public int checkProductInStock(Produit produit) {
+
+        return checkProductInStock(
+                produit,
+                TypeStock.NORMAL
+        );
+    }
+
+
+    public int checkProductInStock(
+            Produit produit,
+            TypeStock typeStock) {
+
+        if (produit == null) {
+            return 0;
+        }
+
+        if (typeStock == null) {
+            typeStock = TypeStock.NORMAL;
+        }
+
+        List<LigneCommande> lignes =
+                getLigneCommandesByProduit(produit);
+
+        int quantiteReservee = 0;
+
+        for (LigneCommande lc : lignes) {
+
+            if (lc.getCommande() == null
+                    || lc.getCommande().isConfirme()) {
+                continue;
+            }
+
+            TypeStock typeLigne = lc.getTypeStock();
+
+            if (typeLigne == null) {
+                typeLigne = TypeStock.NORMAL;
+            }
+
+            if (typeLigne == typeStock) {
+                quantiteReservee += lc.getQuantity();
+            }
+        }
+
+        int stockDisponible;
+
+        if (typeStock == TypeStock.NORMAL) {
+            stockDisponible = produit.getQuantite();
+        } else {
+            stockDisponible = produit.getQuantiteCassee();
+        }
+
+        return stockDisponible - quantiteReservee;
+    }
+    /*public int checkProductInStock(Produit produit) {
 
         if (produit == null) {
             return 0;
@@ -504,7 +801,7 @@ public class ServCommande {
         }
 
         return produit.getQuantite() - qteResrv;
-    }
+    }*/
 
     public List<Commande> findCommandProduitEx(
             Produit produit) {
