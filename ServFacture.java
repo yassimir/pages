@@ -2,11 +2,10 @@ package com.gharnata.service;
 
 import com.gharnata.compenents.ResourceUtils;
 import com.gharnata.entity.*;
-import com.gharnata.repository.RepFacture;
-import com.gharnata.repository.RepLigneCommand;
-import com.gharnata.repository.RepLigneFac;
-import com.gharnata.repository.RepProduit;
+import com.gharnata.entity.dto.ProductDTO;
+import com.gharnata.repository.*;
 import com.gharnata.service.footer.PdfFooterProdsEvent;
+import com.gharnata.storage.StorageService;
 import com.itextpdf.text.*;
 import com.itextpdf.text.Image;
 import com.itextpdf.text.pdf.*;
@@ -14,9 +13,11 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Service;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.List;
 
@@ -35,6 +36,9 @@ public class ServFacture {
     private final ServPaiement servPaiement;
     private final RepProduit repProduit;
     private final RepLigneCommand repLigneCommand;
+    private final RepAffectationPaiement repAffectationPaiement;
+    private final RepParametre repParametres;
+    private final StorageService storageService;
 
     public ServFacture(
             RepFacture repFacture,
@@ -42,7 +46,10 @@ public class ServFacture {
             NumeroDocumentService numeroDocumentService,
             ServPaiement servPaiement,
             RepProduit repProduit,
-            RepLigneCommand repLigneCommand) {
+            RepLigneCommand repLigneCommand,
+            RepAffectationPaiement repAffectationPaiement,
+            RepParametre repParametres,
+            StorageService storageService) {
 
         this.repFacture = repFacture;
         this.repLigneFac = repLigneFac;
@@ -50,11 +57,25 @@ public class ServFacture {
         this.servPaiement = servPaiement;
         this.repProduit = repProduit;
         this.repLigneCommand = repLigneCommand;
+        this.repAffectationPaiement = repAffectationPaiement;
+        this.repParametres = repParametres;
+        this.storageService = storageService;
     }
 
-    private long enCentimes(double v) {
-        return BigDecimal.valueOf(v).setScale(2, RoundingMode.HALF_UP)
-                .movePointRight(2).longValueExact();
+    public long compterFacturesDuMois() {
+        LocalDate debutMois = LocalDate.now().withDayOfMonth(1);
+        LocalDate debutMoisSuivant = debutMois.plusMonths(1);
+
+        return repFacture.countByDateGreaterThanEqualAndDateLessThan(
+                debutMois,
+                debutMoisSuivant
+        );
+    }
+
+    private long enCentimes(BigDecimal v) {
+        return v.setScale(2, RoundingMode.HALF_UP)
+                .movePointRight(2)
+                .longValueExact();
     }
 
     private record Calcul(boolean[] atteint, int[] item) {}
@@ -107,7 +128,7 @@ public class ServFacture {
         int[] qte = new int[lc.size()];
         for (int i = 0; i < lc.size(); i++) {
             LigneCommande l = lc.get(i);
-            if (l.getQuantity() > 0 && Double.isFinite(l.getPrixVente()) && l.getPrixVente() > 0) {
+            if (l.getQuantity() > 0 && l.getPrixVente() != null && l.getPrixVente().compareTo(BigDecimal.ZERO) > 0) {
                 prix[i] = enCentimes(l.getPrixVente());
                 qte[i] = l.getQuantity();
             }
@@ -130,19 +151,19 @@ public class ServFacture {
             lf.setProductName(src.getProductName());
             lf.setPrixVente(src.getPrixVente());
             lf.setQuantity(e.getValue());
-            lf.setMontant(BigDecimal.valueOf(prix[e.getKey()] * e.getValue(), 2).doubleValue());
+            lf.setMontant(BigDecimal.valueOf(prix[e.getKey()] * e.getValue(), 2));
             lignes.add(lf);
         }
 
         // ---- Étape 2 : compléter avec le catalogue ----
         int reste = cible - montantCommande;
         if (reste > 0) {
-            List<Produit> produits = repProduit.findByPrixVenteLessThanEqual(reste / 100.0);
+            List<Produit> produits = repProduit.findByPrixVenteLessThanEqual(BigDecimal.valueOf(reste, 2));
             long[] prix2 = new long[produits.size()];
             int[] qte2 = new int[produits.size()];
             for (int i = 0; i < produits.size(); i++) {
                 Produit p = produits.get(i);
-                if (p.getQuantite() > 0 && Double.isFinite(p.getPrixVente()) && p.getPrixVente() > 0) {
+                if (p.getQuantite() > 0 && p.getPrixVente() != null && p.getPrixVente().compareTo(BigDecimal.ZERO) > 0) {
                     prix2[i] = enCentimes(p.getPrixVente());
                     qte2[i] = p.getQuantite();
                 }
@@ -160,7 +181,7 @@ public class ServFacture {
                 lf.setProductName(src.getName());
                 lf.setPrixVente(src.getPrixVente());
                 lf.setQuantity(e.getValue());
-                lf.setMontant(BigDecimal.valueOf(prix2[e.getKey()] * e.getValue(), 2).doubleValue());
+                lf.setMontant(BigDecimal.valueOf(prix2[e.getKey()] * e.getValue(), 2));
                 lignes.add(lf);
             }
         }
@@ -223,14 +244,18 @@ public class ServFacture {
         return false;
     }
 
-
-
     @Transactional
     public Facture creerFactureDepuisCommande(Paiement paiement, Commande commande) {
         // ... tes validations actuelles inchangées ...
 
         // 1) Calcul pur : aucun verrou, aucune écriture
-        long cible = enCentimes(paiement.getMontant() / 1.20);
+        long cible = enCentimes(
+                paiement.getMontant().divide(
+                        new BigDecimal("1.20"),
+                        10,
+                        RoundingMode.HALF_UP
+                )
+        );
         List<LigneFacture> lignes = calculerLignes(cible, commande);
 
         // 2) Seulement maintenant : numéro (verrou) + sauvegarde
@@ -245,7 +270,397 @@ public class ServFacture {
         return facture;
     }
 
+    @Transactional
+    public Facture creerFactureGlobale(
+            Paiement paiement,
+            List<Long> catIds) {
 
+        if (paiement == null || paiement.getCommande() != null) {
+            throw new IllegalArgumentException(
+                    "Cette méthode concerne uniquement les paiements globaux."
+            );
+        }
+
+        if (paiement.getFacture() != null) {
+            throw new IllegalStateException(
+                    "Une facture existe déjà pour ce paiement."
+            );
+        }
+
+        if (catIds == null || catIds.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Sélectionnez au moins une catégorie."
+            );
+        }
+
+        // 1. Calculer le montant HT cible en centimes.
+        long cible = enCentimes(
+                paiement.getMontant().divide(
+                        new BigDecimal("1.20"),
+                        2,
+                        RoundingMode.HALF_UP
+                )
+        );
+
+        if (cible <= 0 || cible > MAX_CENTIMES) {
+            throw new IllegalArgumentException(
+                    "Montant HT invalide ou trop élevé."
+            );
+        }
+
+        int cibleInt = Math.toIntExact(cible);
+
+        // 2. Récupérer les produits des catégories sélectionnées.
+        List<Integer> idsCategories = catIds.stream()
+                .filter(Objects::nonNull)
+                .map(Math::toIntExact)
+                .distinct()
+                .toList();
+
+        if (idsCategories.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Aucune catégorie valide n'a été sélectionnée."
+            );
+        }
+
+        List<Produit> produitsCategories =
+                repProduit.findByCategorie_IdInAndPrixVenteLessThanEqual(
+                        idsCategories,
+                        BigDecimal.valueOf(cible, 2)
+                );
+
+        produitsCategories = produitsCategories.stream()
+                .filter(this::produitUtilisable)
+                .toList();
+
+        // 3. Rechercher le montant maximal atteignable dans ces catégories.
+        SelectionProduits selectionCategories =
+                selectionnerProduits(
+                        produitsCategories,
+                        cibleInt
+                );
+
+        long montantCategories = selectionCategories.montant();
+        long reste = cible - montantCategories;
+
+        List<LigneFacture> lignes = new ArrayList<>();
+
+        // Conserver les produits sélectionnés dans les catégories.
+        ajouterLignesProduits(
+                lignes,
+                produitsCategories,
+                selectionCategories.quantites()
+        );
+
+        // 4. Le stock général n'est consulté que s'il reste un montant.
+        if (reste > 0) {
+
+            // Quantités déjà retenues, indexées par identifiant produit.
+            Map<Long, Integer> dejaUtilisees =
+                    quantitesDejaUtilisees(
+                            produitsCategories,
+                            selectionCategories.quantites()
+                    );
+
+            // Rechercher les produits de tout le stock pouvant compléter le reste.
+            List<Produit> stock = repProduit
+                    .findByPrixVenteLessThanEqual(BigDecimal.valueOf(reste, 2))
+                    .stream()
+                    .filter(this::produitUtilisable)
+                    .toList();
+
+            // Déduire les quantités déjà utilisées dans les catégories.
+            // Cela évite de compter deux fois le stock d'un même produit.
+            List<Produit> produitsComplementaires = new ArrayList<>();
+            List<Integer> disponibilites = new ArrayList<>();
+
+            for (Produit produit : stock) {
+
+                int dejaPris = dejaUtilisees.getOrDefault(
+                        produit.getId(),
+                        0
+                );
+
+                int disponible = produit.getQuantite() - dejaPris;
+
+                if (disponible > 0) {
+                    produitsComplementaires.add(produit);
+                    disponibilites.add(disponible);
+                }
+            }
+
+            int[] quantitesDisponibles = disponibilites.stream()
+                    .mapToInt(Integer::intValue)
+                    .toArray();
+
+            // 5. Trouver une combinaison exacte pour compléter le reste.
+            SelectionProduits complement =
+                    selectionnerProduits(
+                            produitsComplementaires,
+                            quantitesDisponibles,
+                            Math.toIntExact(reste)
+                    );
+
+            if (complement.montant() != reste) {
+                throw new IllegalStateException(
+                        "Impossible de compléter exactement le montant HT. "
+                                + "Montant restant : "
+                                + BigDecimal.valueOf(reste, 2)
+                                + " DH."
+                );
+            }
+
+            ajouterLignesProduits(
+                    lignes,
+                    produitsComplementaires,
+                    complement.quantites()
+            );
+        }
+
+        // 6. Vérifier que les lignes correspondent exactement au montant HT.
+        long totalLignes = lignes.stream()
+                .mapToLong(l -> enCentimes(l.getMontant()))
+                .sum();
+
+        if (totalLignes != cible) {
+            throw new IllegalStateException(
+                    "Le total des lignes de facture ne correspond pas "
+                            + "au montant HT du paiement."
+            );
+        }
+
+        // 7. Créer la facture seulement après validation des lignes.
+        Facture facture = creeFacture(paiement);
+
+        facture.setMtl(
+                convertirMontantEnLettres(facture.getMontantTTC())
+        );
+
+        saveFac(facture);
+
+        for (LigneFacture ligne : lignes) {
+            ligne.setFacture(facture);
+            saveLF(ligne);
+        }
+
+        return facture;
+    }
+
+    private record SelectionProduits(long montant, Map<Integer, Integer> quantites) {
+        Map<Long, Integer> quantitesParProduit(List<Produit> produits) {
+            Map<Long, Integer> resultat = new HashMap<>();
+
+            for (Map.Entry<Integer, Integer> e : quantites.entrySet()) {
+                Produit produit = produits.get(e.getKey());
+
+                resultat.merge(
+                        produit.getId(),
+                        e.getValue(),
+                        Integer::sum
+                );
+            }
+
+            return resultat;
+        }
+    }
+
+    private boolean produitUtilisable(Produit produit) {
+        return produit != null
+                && produit.getQuantite() > 0
+                && produit.getPrixVente() != null
+                && produit.getPrixVente().compareTo(BigDecimal.ZERO) > 0
+                && enCentimes(produit.getPrixVente()) > 0;
+    }
+
+    private SelectionProduits selectionnerProduits(
+            List<Produit> produits,
+            int cible) {
+
+        int[] disponibilites = produits.stream()
+                .mapToInt(Produit::getQuantite)
+                .toArray();
+
+        return selectionnerProduits(
+                produits,
+                disponibilites,
+                cible
+        );
+    }
+
+    private SelectionProduits selectionnerProduits(
+            List<Produit> produits,
+            int[] disponibilites,
+            int cible) {
+
+        if (cible < 0 || cible > MAX_CENTIMES) {
+            throw new IllegalArgumentException(
+                    "Montant cible invalide."
+            );
+        }
+
+        long[] prix = new long[produits.size()];
+
+        for (int i = 0; i < produits.size(); i++) {
+            prix[i] = enCentimes(produits.get(i).getPrixVente());
+        }
+
+        Calcul calcul = sommesAtteignables(
+                prix,
+                disponibilites,
+                cible
+        );
+
+        int meilleur = cible;
+
+        while (meilleur > 0 && !calcul.atteint()[meilleur]) {
+            meilleur--;
+        }
+
+        Map<Integer, Integer> quantites =
+                meilleur == 0
+                        ? new HashMap<>()
+                        : reconstruire(calcul, prix, meilleur);
+
+        return new SelectionProduits(
+                meilleur,
+                quantites
+        );
+    }
+
+
+
+    private void ajouterLignesProduits(
+            List<LigneFacture> lignes,
+            List<Produit> produits,
+            Map<Integer, Integer> quantites) {
+
+        for (Map.Entry<Integer, Integer> entree
+                : quantites.entrySet()) {
+
+            Produit produit = produits.get(entree.getKey());
+            int quantite = entree.getValue();
+
+            if (quantite <= 0) {
+                continue;
+            }
+
+            LigneFacture ligne = new LigneFacture();
+
+            ligne.setProductId(produit.getId());
+            ligne.setRef(produit.getRef());
+            ligne.setProductName(produit.getName());
+            ligne.setPrixVente(produit.getPrixVente());
+            ligne.setQuantity(quantite);
+
+            long montantCentimes =
+                    enCentimes(produit.getPrixVente()) * quantite;
+
+            ligne.setMontant(BigDecimal.valueOf(montantCentimes, 2));
+
+            lignes.add(ligne);
+        }
+    }
+
+
+
+    private Map<Long, Integer> quantitesDejaUtilisees(
+            List<Produit> produits,
+            Map<Integer, Integer> quantitesSelectionnees) {
+
+        Map<Long, Integer> resultat = new HashMap<>();
+
+        for (Map.Entry<Integer, Integer> entree
+                : quantitesSelectionnees.entrySet()) {
+
+            Produit produit = produits.get(entree.getKey());
+
+            resultat.merge(
+                    produit.getId(),
+                    entree.getValue(),
+                    Integer::sum
+            );
+        }
+
+        return resultat;
+    }
+
+
+    /*private List<LigneFacture> calculerLignesReelles(long cible, List<LigneCommande> lc) {
+        if (cible <= 0 || cible > MAX_CENTIMES) {
+            throw new IllegalArgumentException("Montant HT invalide ou trop élevé.");
+        }
+        if (lc == null || lc.isEmpty()) {
+            throw new IllegalStateException("Aucune ligne livrée ne correspond aux catégories choisies.");
+        }
+        long[] prix = new long[lc.size()];
+        int[] qte = new int[lc.size()];
+        for (int i = 0; i < lc.size(); i++) {
+            LigneCommande l = lc.get(i);
+            if (l.getQuantity() > 0 && Double.isFinite(l.getPrixVente()) && l.getPrixVente() > 0) {
+                prix[i] = enCentimes(l.getPrixVente());
+                qte[i] = l.getQuantity();
+            }
+        }
+        int c = (int) cible;
+        Calcul calcul = sommesAtteignables(prix, qte, c);
+        if (!calcul.atteint()[c]) {
+            int meilleur = 0;
+            for (int s = c; s > 0; s--) {
+                if (calcul.atteint()[s]) { meilleur = s; break; }
+            }
+            throw new IllegalStateException("Les produits livrés dans ces catégories ne permettent pas d'atteindre exactement "
+                    + BigDecimal.valueOf(cible, 2) + " DH HT (montant atteignable : "
+                    + BigDecimal.valueOf(meilleur, 2) + " DH).");
+        }
+        List<LigneFacture> lignes = new ArrayList<>();
+        for (Map.Entry<Integer, Integer> e : reconstruire(calcul, prix, c).entrySet()) {
+            LigneCommande src = lc.get(e.getKey());
+            LigneFacture lf = new LigneFacture();
+            lf.setProductId(src.getProductId());
+            lf.setRef(src.getRef());
+            lf.setProductName(src.getProductName());
+            lf.setPrixVente(src.getPrixVente());
+            lf.setQuantity(e.getValue());
+            lf.setMontant(BigDecimal.valueOf(prix[e.getKey()] * e.getValue(), 2).doubleValue());
+            lignes.add(lf);
+        }
+        return lignes;
+    }*/
+
+    /*@Transactional
+    public Facture creerFactureGlobale(Paiement paiement, List<Long> catIds) {
+        if (paiement == null || paiement.getCommande() != null) {
+            throw new IllegalArgumentException("Cette méthode ne concerne que les paiements globaux.");
+        }
+        if (catIds == null || catIds.isEmpty()) {
+            throw new IllegalArgumentException("Sélectionnez au moins une catégorie.");
+        }
+        List<AffectationPaiement> affectations = repAffectationPaiement.findAllByPaiement(paiement);
+        if (affectations.isEmpty()) {
+            throw new IllegalStateException("Ce paiement n'est affecté à aucune commande : facture impossible.");
+        }
+        Set<Long> cats = new HashSet<>(catIds);
+        List<LigneCommande> retenues = new ArrayList<>();
+        for (AffectationPaiement a : affectations) {
+            for (LigneCommande l : repLigneCommand.findAllByCommande(a.getCommande())) {
+                Produit p = repProduit.findById(l.getProductId()).orElse(null);
+                if (p != null && p.getCategorie() != null && cats.contains(p.getCategorie().getId())) {
+                    retenues.add(l);
+                }
+            }
+        }
+        long cible = enCentimes(paiement.getMontant() / 1.20);
+        List<LigneFacture> lignes = calculerLignesReelles(cible, retenues);
+
+        Facture facture = creeFacture(paiement);
+        facture.setMtl(convertirMontantEnLettres(facture.getMontantTTC()));
+        saveFac(facture);
+        for (LigneFacture l : lignes) {
+            l.setFacture(facture);
+            saveLF(l);
+        }
+        return facture;
+    }*/
 
     //------------------------------------------------------
 
@@ -363,7 +778,7 @@ public class ServFacture {
             tm.addCell(createHeaderCell("Montant TTC", policeGras));
             //body
             tm.addCell(String.format("%.2f",facture.getMontantHT())+" DH");
-            tm.addCell(String.format("%.2f",facture.getmTVA())+" DH");
+            tm.addCell(String.format("%.2f",facture.getMontantTVA())+" DH");
             tm.addCell(new Phrase(String.format("%.2f",facture.getMontantTTC())+" DH", policeGras));
             document.add(tm);
             //mode de paie
@@ -517,11 +932,9 @@ public class ServFacture {
             Font pgg = new Font(Font.FontFamily.HELVETICA, 10, Font.BOLD);
             if (Objects.equals(rap, "on")) {
 
-                double credit = servPaiement.calculerCreditClient(
-                        commande.getClient()
-                );
+                BigDecimal credit = servPaiement.calculerCreditClient(commande.getClient());
 
-                if (credit > 0) {
+                if (credit.compareTo(BigDecimal.ZERO) > 0) {
 
                     PdfPTable crd = new PdfPTable(2);
 
@@ -573,7 +986,7 @@ public class ServFacture {
         }
     }
 
-    public void simulerFacture(SimFacture simFacture, List<LigneSFacture> lSF, HttpServletResponse response){
+    /*public void simulerFacture(SimFacture simFacture, List<LigneSFacture> lSF, HttpServletResponse response){
         Document document = new Document();
         try {
             // Créer une police en gras
@@ -703,7 +1116,7 @@ public class ServFacture {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
-    }
+    }*/
 
     public void loadProds(List<Produit> lP, HttpServletResponse response, String qt, String pr){
         Document document = new Document();
@@ -752,9 +1165,14 @@ public class ServFacture {
 
             // Ajouter des lignes de données (à remplacer par vos propres données)
             for (Produit p : lP){
-                Image image = Image.getInstance(p.getPic().getData());
-                image.scaleToFit(20, 20);
-                table.addCell(image);
+                try (InputStream inputStream = storageService
+                        .load(p.getPic().getCheminFichier())
+                        .getInputStream()) {
+
+                    Image image = Image.getInstance(inputStream.readAllBytes());
+                    image.scaleToFit(20, 20);
+                    table.addCell(image);
+                }
                 table.addCell(p.getRef());
                 table.addCell(p.getName());
                 if (nbC != 4 && qt != null) {
@@ -796,25 +1214,40 @@ public class ServFacture {
         if (paiement.getFacture() != null) {
             throw new IllegalStateException("Une facture existe déjà pour ce paiement.");
         }
-        if (paiement.getMontant() <= 0) {
+        if (paiement.getMontant().compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Le montant du paiement doit être supérieur à zéro.");
         }
         Facture facture = new Facture();
         facture.setNumero(numeroDocumentService.genererNumero("FACT"));
 
-        facture.setDate(new SimpleDateFormat("dd/MM/yyyy").format(new Date()));
+        facture.setDate(LocalDate.now());
+
+
 
         /*Le montant du paiement est considéré comme TTC.*/
-        double montantTTC = paiement.getMontant();
+        BigDecimal montantTTC = paiement.getMontant();
 
-        double montantHT = montantTTC / 1.20;
-        double montantTVA = montantTTC - montantHT;
+
+
+        BigDecimal tauxTva = this.repParametres.findByCle("TVA_TAUX")
+                .map(parametre -> new BigDecimal(parametre.getValeur()))
+                .orElseThrow(() -> new IllegalStateException(
+                        "Le taux de TVA n'est pas configuré"
+                ));
+
+        BigDecimal montantHT = montantTTC.divide(
+                BigDecimal.ONE.add(tauxTva),
+                2,
+                RoundingMode.HALF_UP
+        );
+
+        BigDecimal montantTVA = montantTTC.subtract(montantHT);
 
         facture.setMontantTTC(montantTTC);
         facture.setMontantHT(montantHT);
-        facture.setmTVA(montantTVA);
+        facture.setMontantTVA(montantTVA);
 
-        facture.setMtl(NombreEnLettres.convertir((int) montantTTC) + " dirhams");
+        facture.setMtl(NombreEnLettres.convertir(montantTTC.intValue()) + " dirhams");
         /*Facture = côté propriétaire de la relation.*/
         facture.setPaiement(paiement);
 
@@ -848,7 +1281,7 @@ public class ServFacture {
         return cell;
     }
 
-    @Transactional
+    /*@Transactional
     public List<LigneFacture> persFactItems(Facture facture, Commande commande) {
 
         if (facture == null || commande == null) {
@@ -871,12 +1304,12 @@ public class ServFacture {
             throw new IllegalStateException("La commande ne contient aucune ligne.");
         }
 
-        /*
+        *//*
          * ETAPE 1 :
          * Chercher le montant maximal atteignable avec
          * les produits et quantités de la commande,
          * sans dépasser le montant cible.
-         */
+         *//*
         Map<Long, SelectionFacture> etatsCommande = new HashMap<>();
         etatsCommande.put(0L, null);
 
@@ -927,9 +1360,9 @@ public class ServFacture {
             }
         }
 
-        /*
+        *//*
          * Retenir le montant le plus élevé possible.
-         */
+         *//*
         long montantCommande = etatsCommande.keySet()
                 .stream()
                 .mapToLong(Long::longValue)
@@ -959,10 +1392,10 @@ public class ServFacture {
             selection = selection.precedent;
         }
 
-        /*
+        *//*
          * ETAPE 2 :
          * Calculer le reste à compléter.
-         */
+         *//*
         long reste = montantCible - montantCommande;
 
         Map<Integer, Integer> quantitesComplementaires =
@@ -973,11 +1406,11 @@ public class ServFacture {
 
         if (reste > 0) {
 
-            /*
+            *//*
              * Le repository filtre par prix.
              * Le stock et le prix exact en centimes sont
              * également vérifiés ci-dessous.
-             */
+             *//*
             produitsComplementaires =
                     repProduit.findByPrixVenteLessThanEqual(
                             reste / 100.0
@@ -1010,11 +1443,11 @@ public class ServFacture {
                     continue;
                 }
 
-                /*
+                *//*
                  * Chaque unité disponible est utilisable
                  * au maximum une fois dans cette recherche.
                  * Aucun stock n'est modifié ici.
-                 */
+                 *//*
                 for (int unite = 0;
                      unite < produit.getQuantite();
                      unite++) {
@@ -1059,9 +1492,9 @@ public class ServFacture {
                 }
             }
 
-            /*
+            *//*
              * Le reste doit être couvert exactement.
-             */
+             *//*
             if (!etatsComplement.containsKey(reste)) {
                 throw new IllegalStateException(
                         "Impossible de compléter exactement le montant "
@@ -1086,10 +1519,10 @@ public class ServFacture {
             }
         }
 
-        /*
+        *//*
          * ETAPE 3 :
          * Construire les lignes issues de la commande.
-         */
+         *//*
         List<LigneFacture> lignesFacture =
                 new ArrayList<>();
 
@@ -1124,14 +1557,14 @@ public class ServFacture {
             lignesFacture.add(ligne);
         }
 
-        /*
+        *//*
          * ETAPE 4 :
          * Construire les lignes complémentaires.
          *
          * Elles figurent uniquement sur la facture.
          * Aucun changement n'est effectué sur Commande,
          * LigneCommande ou Produit.quantite.
-         */
+         *//*
         for (Map.Entry<Integer, Integer> entree
                 : quantitesComplementaires.entrySet()) {
 
@@ -1163,10 +1596,10 @@ public class ServFacture {
             lignesFacture.add(ligne);
         }
 
-        /*
+        *//*
          * ETAPE 5 :
          * Vérifier le total avant toute persistance.
-         */
+         *//*
         long totalVerifie = 0L;
 
         for (LigneFacture ligne : lignesFacture) {
@@ -1216,11 +1649,11 @@ public class ServFacture {
             this.precedent = precedent;
             this.indexLigne = indexLigne;
         }
-    }
+    }*/
 
-    private double ajouterDepuisCommande(List<LigneCommande> lignesCommande, List<LigneFacture> lignesFacture, Facture facture, double montantHT) {
+    /*private BigDecimal ajouterDepuisCommande(List<LigneCommande> lignesCommande, List<LigneFacture> lignesFacture, Facture facture, BigDecimal montantHT) {
 
-        double montantCompose = 0;
+        BigDecimal montantCompose = BigDecimal.ZERO;
 
         int iteration = 0;
 
@@ -1232,13 +1665,13 @@ public class ServFacture {
                     break;
                 }
 
-                double prix = ligneCommande.getPrixVente();
+                BigDecimal prix = ligneCommande.getPrixVente();
 
-                if (prix <= 0) {
+                if (prix == null || prix.compareTo(BigDecimal.ZERO) <= 0) {
                     continue;
                 }
 
-                if (montantCompose + prix <= montantHT) {
+                if (montantCompose.add(prix).compareTo(montantHT) <= 0) {
 
                     ajouterOuIncrementerLigneFacture(
                             lignesFacture,
@@ -1249,7 +1682,7 @@ public class ServFacture {
                             ligneCommande.getPrixVente()
                     );
 
-                    montantCompose += prix;
+                    montantCompose = montantCompose.add(prix);
                 }
             }
 
@@ -1257,9 +1690,9 @@ public class ServFacture {
         }
 
         return montantCompose;
-    }
+    }*/
 
-    private double ajouterProduitsComplementaires(
+    /*private double ajouterProduitsComplementaires(
             List<Produit> produits,
             List<LigneFacture> lignesFacture,
             Facture facture,
@@ -1276,9 +1709,9 @@ public class ServFacture {
                     break;
                 }
 
-                double prix = produit.getPrixVente();
+                BigDecimal prix = produit.getPrixVente();
 
-                if (prix <= 0) {
+                if (prix == null || prix.compareTo(BigDecimal.ZERO) <= 0) {
                     continue;
                 }
 
@@ -1301,15 +1734,15 @@ public class ServFacture {
         }
 
         return montantCompose;
-    }
+    }*/
 
-    private void ajouterOuIncrementerLigneFacture(
+    /*private void ajouterOuIncrementerLigneFacture(
             List<LigneFacture> lignesFacture,
             Facture facture,
             long productId,
             String ref,
             String productName,
-            double prixVente) {
+            BigDecimal prixVente) {
 
         for (LigneFacture ligne : lignesFacture) {
 
@@ -1319,7 +1752,8 @@ public class ServFacture {
 
                 ligne.setMontant(
                         ligne.getPrixVente()
-                                * ligne.getQuantity()
+                                .multiply(BigDecimal.valueOf(ligne.getQuantity()))
+                                .setScale(2, RoundingMode.HALF_UP)
                 );
 
                 return;
@@ -1337,18 +1771,17 @@ public class ServFacture {
         nouvelleLigne.setMontant(prixVente);
 
         lignesFacture.add(nouvelleLigne);
-    }
+    }*/
 
-    private String convertirMontantEnLettres(double montant) {
+    private String convertirMontantEnLettres(BigDecimal montant) {
+        montant = montant.setScale(2, RoundingMode.HALF_UP);
 
-        int dirhams = (int) montant;
+        BigDecimal[] parties = montant.abs().divideAndRemainder(new BigDecimal("1"));
 
-        int centimes = (int) Math.round(
-                (montant - dirhams) * 100
-        );
+        int dirhams = parties[0].intValueExact();
+        int centimes = parties[1].movePointRight(2).intValueExact();
 
-        String resultat =
-                NombreEnLettres.convertir(dirhams) + " dirhams";
+        String resultat = NombreEnLettres.convertir(dirhams) + " dirhams";
 
         if (centimes > 0) {
             resultat += " et "
