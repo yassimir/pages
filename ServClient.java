@@ -4,6 +4,8 @@ import com.gharnata.entity.Client;
 import com.gharnata.entity.dto.ClientDTO;
 import com.gharnata.repository.RepClient;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -15,6 +17,21 @@ public class ServClient {
 
     public ServClient(RepClient repClient) {
         this.repClient = repClient;
+    }
+
+
+    public Page<Client> getClientsPage(String query, String type, Pageable pageable) {
+
+        // Normaliser les paramètres de recherche
+        query = (query == null || query.isBlank())
+                ? null
+                : query.trim();
+
+        type = (type == null || type.isBlank())
+                ? null
+                : type.trim();
+
+        return repClient.findClientsActifs(query, type, pageable);
     }
 
     public Long saveClient(Client client){
@@ -101,5 +118,9 @@ public class ServClient {
                         client.getIce()
                 ))
                 .toList();
+    }
+
+    public long compterClientsActifs() {
+        return repClient.countBySuprimmeFalse();
     }
 }
