@@ -1072,10 +1072,11 @@
                         `;
 
                                     li.addEventListener("click", () => {
-                                        searchInput.value =
-                                            `${client.ste} - ${client.ice}`;
+                                        searchInput.value = `${client.ste} - ${client.ice}`;
                                         hiddenClientId.value = client.id;
                                         suggestions.innerHTML = "";
+
+                                        document.getElementById("clientSearchForm").submit();
                                     });
                                     suggestions.appendChild(li);
                                 });
