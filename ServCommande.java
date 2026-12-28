@@ -30,15 +30,14 @@ public class ServCommande {
     private final ServPaiement servPaiement;
     private final RepParametre repParametres;
     private final UtilisateurConnecteService utilisateurConnecteService;
+    private final RepLigneRetour repLigneRetour;
+    private final RepRetour repRetour;
 
-    public ServCommande(RepCommande repCommande,
-                        RepLigneCommand repLigneCommand,
-                        RepProduit repProduit,
-                        RePaiement rePayments,
-                        RepAffectationPaiement repAffectationPaiement,
-                        ServPaiement servPaiement,
-                        RepParametre repParametres,
-                        UtilisateurConnecteService utilisateurConnecteService) {
+    public ServCommande(RepCommande repCommande, RepLigneCommand repLigneCommand,
+                        RepProduit repProduit, RePaiement rePayments,
+                        RepAffectationPaiement repAffectationPaiement, ServPaiement servPaiement,
+                        RepParametre repParametres, UtilisateurConnecteService utilisateurConnecteService,
+                        RepLigneRetour repLigneRetour, RepRetour repRetour) {
 
         this.repCommande = repCommande;
         this.repLigneCommand = repLigneCommand;
@@ -48,6 +47,8 @@ public class ServCommande {
         this.servPaiement = servPaiement;
         this.repParametres = repParametres;
         this.utilisateurConnecteService = utilisateurConnecteService;
+        this.repLigneRetour = repLigneRetour;
+        this.repRetour = repRetour;
     }
 
     public Page<Commande> getCommandesPage(
@@ -458,12 +459,19 @@ public class ServCommande {
     public void deleteComand(long id) {
 
         Commande commande =
-                findCommandById((long) id);
+                findCommandById(id);
 
         if (commande == null) {
 
             throw new IllegalArgumentException(
                     "La commande est introuvable."
+            );
+        }
+        // Empêcher la suppression d'une commande qui possède des retours.
+        if (repRetour.existsByCommande(commande)) {
+            throw new IllegalStateException(
+                    "Cette commande ne peut pas être supprimée "
+                            + "car elle possède déjà un retour."
             );
         }
 
