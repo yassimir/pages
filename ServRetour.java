@@ -15,6 +15,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
+
 @Service
 public class ServRetour {
 
@@ -53,8 +57,13 @@ public class ServRetour {
     @Transactional
     public Retour enregistrerRetour(RetourRequest request) {
 
-        if (request == null || request.getLignes() == null
-                || request.getLignes().isEmpty()) {
+        if (request == null || request.getClientId() == null) {
+            throw new IllegalArgumentException(
+                    "Le client est obligatoire."
+            );
+        }
+
+        if (request.getLignes() == null || request.getLignes().isEmpty()) {
             throw new IllegalArgumentException(
                     "Le retour doit contenir au moins un produit."
             );
@@ -88,7 +97,7 @@ public class ServRetour {
         if (request.getCommandeId() != null) {
 
             commandeOrigine = commandesVerrouillees.stream()
-                    .filter(c -> c.getId() == request.getCommandeId())
+                    .filter(c -> Objects.equals(c.getId(), request.getCommandeId()))
                     .findFirst()
                     .orElseThrow(() -> new IllegalArgumentException(
                             "La commande d'origine est introuvable, "
@@ -124,6 +133,21 @@ public class ServRetour {
                                 Comparator.nullsLast(Long::compareTo)
                         ))
                 .toList();
+
+        Set<Long> lignesCommandeDejaAjoutees = new HashSet<>();
+
+        for (LigneRetourRequest demande : demandes) {
+
+            if (demande.getLigneCommandeId() != null
+                    && !lignesCommandeDejaAjoutees.add(
+                    demande.getLigneCommandeId())) {
+
+                throw new IllegalArgumentException(
+                        "Une même ligne de commande ne peut pas apparaître "
+                                + "plusieurs fois dans un retour."
+                );
+            }
+        }
 
         // 5. Traiter chaque produit retourné.
         for (LigneRetourRequest demande : demandes) {
@@ -167,14 +191,15 @@ public class ServRetour {
                         ));
 
                 if (ligneCommande.getCommande() == null
-                        || ligneCommande.getCommande().getId()
-                        != commandeOrigine.getId()) {
+                        || !Objects.equals(
+                        ligneCommande.getCommande().getId(),
+                        commandeOrigine.getId())) {
                     throw new IllegalArgumentException(
                             "La ligne ne correspond pas à la commande d'origine."
                     );
                 }
 
-                if (ligneCommande.getProductId() != demande.getProduitId()) {
+                if (!Objects.equals(ligneCommande.getProductId(), demande.getProduitId())) {
                     throw new IllegalArgumentException(
                             "Le produit ne correspond pas à la ligne de commande."
                     );
