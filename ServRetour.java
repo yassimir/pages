@@ -2,6 +2,7 @@
 package com.gharnata.service;
 
 import com.gharnata.entity.*;
+import com.gharnata.entity.dto.LigneCommandeRetourDTO;
 import com.gharnata.entity.dto.LigneRetourRequest;
 import com.gharnata.entity.dto.RetourRequest;
 import com.gharnata.enums.TypeStock;
@@ -387,4 +388,76 @@ public class ServRetour {
         return repAffectationRetour
                 .findAllByRetourOrderByDateAffectationAsc(retour);
     }
+
+
+    @Transactional(readOnly = true)
+    public List<LigneCommandeRetourDTO> getLignesRetournablesByCommande(
+            Long commandeId,
+            Long clientId) {
+
+        if (commandeId == null || clientId == null) {
+            throw new IllegalArgumentException(
+                    "La commande et le client sont obligatoires."
+            );
+        }
+
+        Client client = repClient.findById(clientId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Client introuvable."
+                ));
+
+        Commande commande = repCommande.findById(commandeId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Commande introuvable."
+                ));
+
+        if (!Objects.equals(commande.getClient().getId(), client.getId())) {
+            throw new IllegalArgumentException(
+                    "Cette commande n'appartient pas à ce client."
+            );
+        }
+
+        if (!commande.isConfirme()) {
+            throw new IllegalArgumentException(
+                    "Seules les commandes confirmées peuvent être retournées."
+            );
+        }
+
+        List<LigneCommandeRetourDTO> resultats = new ArrayList<>();
+
+        List<LigneCommande> lignes =
+                repLigneCommand.findAllByCommande(commande);
+
+        for (LigneCommande ligne : lignes) {
+
+            Long quantiteRetournee =
+                    repLigneRetour.sumQuantiteRetournee(ligne);
+
+            if (quantiteRetournee == null) {
+                quantiteRetournee = 0L;
+            }
+
+            long quantiteRestante =
+                    ligne.getQuantity() - quantiteRetournee;
+
+            if (quantiteRestante <= 0) {
+                continue;
+            }
+
+            resultats.add(new LigneCommandeRetourDTO(
+                    ligne.getId(),
+                    ligne.getProductId(),
+                    ligne.getProductName(),
+                    ligne.getRef(),
+                    ligne.getQuantity(),
+                    quantiteRetournee,
+                    quantiteRestante,
+                    ligne.getTypeStock(),
+                    ligne.getPrixVente()
+            ));
+        }
+
+        return resultats;
+    }
+
 }
