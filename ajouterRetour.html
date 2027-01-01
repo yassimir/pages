@@ -1,0 +1,972 @@
+
+<!DOCTYPE html>
+<html lang="fr"
+      xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/main :: layout(
+          ~{::content},
+          ~{::modals},
+          ${breadcrumbs},
+          'Gharnata | Nouveau retour',
+          ~{::pageCss},
+          ~{::pageJs}
+      )}">
+
+<head>
+    <th:block th:fragment="pageCss">
+        <meta name="description" content="Enregistrer un retour de marchandise">
+        <link rel="stylesheet" th:href="@{/assets/css/layout/sidebar.css}">
+        <link rel="stylesheet" th:href="@{/assets/css/layout/navbar.css}">
+        <link rel="stylesheet" th:href="@{/assets/css/layout/main.css}">
+
+        <style>
+            :root {
+                --ink: #172033;
+                --muted: #7e889d;
+                --line: #e8ebf2;
+                --surface: #fff;
+                --canvas: #f5f7fb;
+                --blue: #3977f6;
+                --blue-soft: #edf3ff;
+                --green: #16a37a;
+                --red: #e45f68;
+                --shadow: 0 16px 40px rgba(35,49,85,.08);
+            }
+
+            * { box-sizing: border-box; }
+
+            body {
+                margin: 0;
+                background: var(--canvas);
+                color: var(--ink);
+                font-family: Inter, -apple-system, BlinkMacSystemFont,
+                "Segoe UI", sans-serif;
+                font-size: 14px;
+            }
+
+            a { color: inherit; text-decoration: none; }
+
+            .page {
+                padding: 38px 4.2% 32px;
+                max-width: 1500px;
+            }
+
+            .page-heading {
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-start;
+                gap: 20px;
+                margin-bottom: 27px;
+            }
+
+            .eyebrow {
+                color: var(--blue);
+                font-size: 11px;
+                font-weight: 800;
+                text-transform: uppercase;
+                letter-spacing: 1.5px;
+                margin: 0 0 9px;
+            }
+
+            h1 {
+                font-size: 28px;
+                margin: 0;
+                letter-spacing: -.7px;
+                font-weight: 750;
+            }
+
+            .subtitle {
+                margin: 8px 0 0;
+                color: var(--muted);
+                font-size: 14px;
+            }
+
+            .back-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                background: #fff;
+                border: 1px solid var(--line);
+                color: #536078;
+                border-radius: 9px;
+                padding: 11px 15px;
+                font-size: 12px;
+                font-weight: 700;
+                white-space: nowrap;
+            }
+
+            .panel {
+                background: var(--surface);
+                border: 1px solid var(--line);
+                border-radius: 16px;
+                padding: 25px;
+                box-shadow: var(--shadow);
+                margin-bottom: 22px;
+            }
+
+            .panel-head {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 15px;
+                margin-bottom: 21px;
+            }
+
+            .panel-head h2 {
+                font-size: 17px;
+                margin: 0;
+                font-weight: 700;
+            }
+
+            .panel-head i {
+                color: var(--blue);
+                margin-right: 7px;
+            }
+
+            .info-box {
+                padding: 14px 16px;
+                border-radius: 10px;
+                background: var(--blue-soft);
+                color: #385b9d;
+                font-size: 12px;
+                line-height: 1.7;
+                margin-bottom: 20px;
+            }
+
+            .field-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 18px;
+            }
+            .field {
+                min-width: 0;
+            }
+
+            .field label {
+                display: block;
+                color: #536078;
+                font-size: 12px;
+                font-weight: 700;
+                margin-bottom: 8px;
+            }
+
+            .required { color: var(--red); }
+
+            .control {
+                width: 100%;
+                min-height: 42px;
+                border: 1px solid #dce2ec;
+                border-radius: 8px;
+                padding: 10px 12px;
+                background: #fff;
+                color: var(--ink);
+                font: inherit;
+                outline: none;
+            }
+
+            .control:focus {
+                border-color: var(--blue);
+                box-shadow: 0 0 0 3px rgba(57,119,246,.10);
+            }
+
+            textarea.control {
+                min-height: 95px;
+                resize: vertical;
+            }
+
+            .mode-options {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 13px;
+            }
+
+            .mode-option {
+                display: flex;
+                align-items: flex-start;
+                gap: 12px;
+                padding: 16px;
+                border: 1px solid var(--line);
+                border-radius: 11px;
+                cursor: pointer;
+                transition: .2s;
+            }
+
+            .mode-option:has(input:checked) {
+                border: 2px solid var(--blue);
+                background: var(--blue-soft);
+                padding: 15px;
+            }
+
+            .mode-option input {
+                margin-top: 3px;
+                accent-color: var(--blue);
+            }
+
+            .mode-option strong {
+                display: block;
+                font-size: 13px;
+                margin-bottom: 5px;
+            }
+
+            .mode-option small {
+                display: block;
+                color: var(--muted);
+                font-size: 11px;
+                line-height: 1.5;
+            }
+
+            .hidden { display: none !important; }
+
+            .search-wrapper {
+                position: relative;
+            }
+
+            .suggestions {
+                position: absolute;
+                z-index: 5;
+                top: 100%;
+                left: 0;
+                right: 0;
+                max-height: 220px;
+                overflow-y: auto;
+                list-style: none;
+                padding: 0;
+                margin: 4px 0 0;
+                background: #fff;
+                border: 1px solid var(--line);
+                border-radius: 9px;
+                box-shadow: 0 8px 25px rgba(35,49,85,.12);
+            }
+
+            .suggestions li {
+                padding: 11px 13px;
+                cursor: pointer;
+                border-bottom: 1px solid var(--line);
+                font-size: 12px;
+            }
+
+            .suggestions li:last-child { border-bottom: 0; }
+            .suggestions li:hover { background: var(--blue-soft); }
+
+            .suggestions small {
+                display: block;
+                color: var(--muted);
+                margin-top: 4px;
+            }
+
+            .table-wrapper {
+                width: 100%;
+                overflow-x: auto;
+                border: 1px solid var(--line);
+                border-radius: 11px;
+            }
+
+            .data-table {
+                width: 100%;
+                border-collapse: collapse;
+                min-width: 760px;
+            }
+
+            .data-table thead { background: #f8f9fc; }
+
+            .data-table th {
+                color: var(--muted);
+                font-size: 10px;
+                font-weight: 800;
+                text-transform: uppercase;
+                letter-spacing: .6px;
+                padding: 13px;
+                text-align: left;
+                border-bottom: 1px solid var(--line);
+            }
+
+            .data-table td {
+                padding: 12px 13px;
+                color: #536078;
+                font-size: 12px;
+                border-bottom: 1px solid var(--line);
+                vertical-align: middle;
+            }
+
+            .data-table tbody tr:last-child td { border-bottom: 0; }
+
+            .product-name {
+                color: var(--ink);
+                font-weight: 700;
+            }
+
+            .product-ref {
+                display: block;
+                color: var(--muted);
+                font-size: 10px;
+                margin-top: 4px;
+            }
+
+            .table-control {
+                width: 95px;
+                min-height: 36px;
+                border: 1px solid #dce2ec;
+                border-radius: 7px;
+                padding: 6px 8px;
+                font: inherit;
+            }
+
+            .table-select {
+                min-height: 36px;
+                border: 1px solid #dce2ec;
+                border-radius: 7px;
+                padding: 6px 8px;
+                font: inherit;
+            }
+
+            .remove-btn {
+                width: 32px;
+                height: 32px;
+                border: 0;
+                border-radius: 7px;
+                background: #fff0f1;
+                color: var(--red);
+                cursor: pointer;
+            }
+
+            .empty-state {
+                padding: 30px 15px;
+                text-align: center;
+                color: var(--muted);
+                font-size: 12px;
+            }
+
+            .empty-state i {
+                display: block;
+                font-size: 27px;
+                color: #c9d5eb;
+                margin-bottom: 10px;
+            }
+
+            .total-row {
+                display: flex;
+                justify-content: flex-end;
+                margin-top: 17px;
+            }
+
+            .total-box {
+                min-width: 230px;
+                background: #f8f9fc;
+                border-radius: 10px;
+                padding: 15px 18px;
+            }
+
+            .total-line {
+                display: flex;
+                justify-content: space-between;
+                gap: 20px;
+                font-size: 12px;
+                color: #647089;
+            }
+
+            .total-line strong {
+                color: var(--ink);
+                font-size: 16px;
+            }
+
+            .form-actions {
+                display: flex;
+                justify-content: flex-end;
+                gap: 10px;
+                flex-wrap: wrap;
+            }
+
+            .btn {
+                min-height: 40px;
+                padding: 0 16px;
+                border: 0;
+                border-radius: 8px;
+                font-size: 12px;
+                font-weight: 700;
+                cursor: pointer;
+            }
+
+            .btn-primary {
+                background: var(--blue);
+                color: #fff;
+            }
+
+            .btn-light {
+                background: #f1f3f7;
+                color: #66728a;
+            }
+
+            .btn:disabled {
+                opacity: .55;
+                cursor: not-allowed;
+            }
+
+            .alert-error {
+                padding: 13px 16px;
+                margin-bottom: 18px;
+                border-radius: 10px;
+                background: #fff0f1;
+                color: #a23e4b;
+                font-size: 12px;
+            }
+
+            @media (max-width: 780px) {
+                .page { padding: 28px 18px; }
+                .page-heading { display: block; }
+                .back-btn { margin-top: 17px; }
+                .panel { padding: 20px 16px; }
+                .field-grid, .mode-options {
+                    grid-template-columns: 1fr;
+                }
+            }
+
+            @media (max-width: 560px) {
+                h1 { font-size: 24px; }
+                .form-actions { flex-direction: column-reverse; }
+                .form-actions .btn { width: 100%; }
+            }
+        </style>
+    </th:block>
+</head>
+
+<body>
+<th:block th:fragment="content">
+    <section class="page">
+        <div class="page-heading">
+            <div>
+                <p class="eyebrow">Gestion commerciale</p>
+                <h1>Nouveau retour</h1>
+                <p class="subtitle">
+                    Enregistrer un retour pour le client
+                    <strong th:text="${client.ste}"></strong>
+                </p>
+            </div>
+
+            <a class="back-btn"
+               th:href="@{/retours/client/{id}(id=${client.id})}">
+                <i class="fa fa-arrow-left"></i>
+                Historique des retours
+            </a>
+        </div>
+
+        <form id="retourForm"
+              method="post"
+              th:action="@{/retours/enregistrer}">
+
+            <input type="hidden" name="clientId" th:value="${client.id}">
+
+            <div class="panel">
+                <div class="panel-head">
+                    <h2><i class="fa fa-info-circle"></i>Informations du retour</h2>
+                </div>
+
+                <div class="field">
+                    <label>Client</label>
+                    <input class="control"
+                           type="text"
+                           th:value="${client.ste}"
+                           readonly>
+                </div>
+
+                <div style="height:20px"></div>
+
+                <div class="field">
+                    <label>Origine du retour <span class="required">*</span></label>
+
+                    <div class="mode-options">
+                        <label class="mode-option">
+                            <input type="radio"
+                                   name="modeRetour"
+                                   value="commande"
+                                   checked>
+                            <span>
+                                <strong>Retour lié à une commande</strong>
+                                <small>
+                                    Sélectionner une commande confirmée et ses
+                                    produits retournables.
+                                </small>
+                            </span>
+                        </label>
+
+                        <label class="mode-option">
+                            <input type="radio"
+                                   name="modeRetour"
+                                   value="libre">
+                            <span>
+                                <strong>Retour sans commande</strong>
+                                <small>
+                                    Rechercher et ajouter manuellement les
+                                    produits retournés.
+                                </small>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <div id="commandeSection" style="margin-top:22px">
+                    <div class="field">
+                        <label for="commandeId">
+                            Commande d'origine <span class="required">*</span>
+                        </label>
+
+                        <select class="control"
+                                id="commandeId"
+                                name="commandeId">
+                            <option value="">-- Sélectionner une commande --</option>
+                            <option th:each="commande : ${commandes}"
+                                    th:value="${commande.id}"
+                                    th:text="${'Commande #' + commande.id}">
+                            </option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="produitSearchSection" class="hidden"
+                     style="margin-top:22px">
+                    <div class="field">
+                        <label for="productSearch">
+                            Rechercher un produit
+                        </label>
+
+                        <div class="search-wrapper">
+                            <input type="text"
+                                   class="control"
+                                   id="productSearch"
+                                   placeholder="Saisir le nom ou la référence..."
+                                   autocomplete="off">
+
+                            <ul id="productSuggestions" class="suggestions"></ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="field" style="margin-top:22px">
+                    <label for="description">Description / Motif du retour</label>
+                    <textarea class="control"
+                              id="description"
+                              name="description"
+                              maxlength="1000"
+                              placeholder="Précisions facultatives sur le retour..."></textarea>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head">
+                    <h2><i class="fa fa-cubes"></i>Produits retournés</h2>
+                </div>
+
+                <div id="loadingMessage" class="empty-state hidden">
+                    Chargement des produits...
+                </div>
+
+                <div id="emptyMessage" class="empty-state">
+                    <i class="fa fa-box-open"></i>
+                    <p>Sélectionnez une commande ou recherchez un produit.</p>
+                </div>
+
+                <div class="table-wrapper hidden" id="tableContainer">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>Produit</th>
+                            <th>Quantité retournée</th>
+                            <th>Stock à réintégrer</th>
+                            <th>Prix unitaire</th>
+                            <th>Montant</th>
+                            <th></th>
+                        </tr>
+                        </thead>
+                        <tbody id="returnLines"></tbody>
+                    </table>
+                </div>
+
+                <div class="total-row">
+                    <div class="total-box">
+                        <div class="total-line">
+                            <span>Montant estimé du retour</span>
+                            <strong id="totalAmount">0,00 DH</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <p id="manualPriceInfo"
+                   class="subtitle hidden"
+                   style="font-size:11px;margin-top:12px">
+                    Pour un retour sans commande, le montant sera calculé
+                    côté serveur avec le prix de vente actuel de chaque produit
+                    au moment de l'enregistrement.
+                </p>
+            </div>
+
+            <div class="panel">
+                <div class="form-actions">
+                    <a class="btn btn-light"
+                       th:href="@{/retours/client/{id}(id=${client.id})}"
+                       style="display:inline-flex;align-items:center">
+                        Annuler
+                    </a>
+
+                    <button type="submit"
+                            class="btn btn-primary"
+                            id="submitButton"
+                            disabled>
+                        <i class="fa fa-save"></i>
+                        Enregistrer le retour
+                    </button>
+                </div>
+            </div>
+
+        </form>
+    </section>
+</th:block>
+
+<th:block th:fragment="modals"></th:block>
+
+<th:block th:fragment="pageJs">
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const form = document.getElementById("retourForm");
+            const commandeSelect = document.getElementById("commandeId");
+            const commandeSection = document.getElementById("commandeSection");
+            const produitSearchSection = document.getElementById("produitSearchSection");
+            const productSearch = document.getElementById("productSearch");
+            const suggestions = document.getElementById("productSuggestions");
+            const linesBody = document.getElementById("returnLines");
+            const tableContainer = document.getElementById("tableContainer");
+            const emptyMessage = document.getElementById("emptyMessage");
+            const loadingMessage = document.getElementById("loadingMessage");
+            const submitButton = document.getElementById("submitButton");
+            const totalAmount = document.getElementById("totalAmount");
+            const manualPriceInfo = document.getElementById("manualPriceInfo");
+
+            let lineIndex = 0;
+            let searchTimeout = null;
+            let searchRequestId = 0;
+            let currentMode = "commande";
+
+            function money(value) {
+                return Number(value || 0).toLocaleString("fr-FR", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                }) + " DH";
+            }
+
+            function updateDisplay() {
+                const hasLines = linesBody.children.length > 0;
+
+                tableContainer.classList.toggle("hidden", !hasLines);
+                emptyMessage.classList.toggle("hidden", hasLines);
+                submitButton.disabled = !hasLines;
+
+                if (!hasLines) {
+                    totalAmount.textContent = money(0);
+                }
+            }
+
+            function updateTotal() {
+                let total = 0;
+
+                linesBody.querySelectorAll("tr").forEach(row => {
+                    const quantity = Number(row.querySelector(".quantity-input").value || 0);
+                    const price = Number(row.dataset.price || 0);
+                    const amount = quantity * price;
+
+                    row.querySelector(".line-amount").textContent =
+                        currentMode === "commande" ? money(amount) : "Calcul à l'enregistrement";
+
+                    if (currentMode === "commande") {
+                        total += amount;
+                    }
+                });
+
+                totalAmount.textContent =
+                    currentMode === "commande"
+                        ? money(total)
+                        : "Calcul à l'enregistrement";
+            }
+
+            function clearLines() {
+                linesBody.innerHTML = "";
+                lineIndex = 0;
+                updateDisplay();
+                updateTotal();
+            }
+
+            function createStockSelect(name) {
+                const select = document.createElement("select");
+                select.className = "table-select";
+                select.name = name;
+                select.required = true;
+
+                [
+                    { value: "NORMAL", label: "Stock normal" },
+                    { value: "CASSE", label: "Stock cassé" }
+                ].forEach(item => {
+                    const option = document.createElement("option");
+                    option.value = item.value;
+                    option.textContent = item.label;
+                    select.appendChild(option);
+                });
+
+                return select;
+            }
+
+            function addLine(product, linkedLineId, maxQuantity, price) {
+                const row = document.createElement("tr");
+                const index = lineIndex++;
+
+                row.dataset.price = price || 0;
+
+                const productCell = document.createElement("td");
+                const productName = document.createElement("span");
+                productName.className = "product-name";
+                productName.textContent = product.nomProduit || product.name || "Produit";
+
+                const productRef = document.createElement("span");
+                productRef.className = "product-ref";
+                productRef.textContent = "Réf. : " + (product.referenceProduit || product.ref || "—");
+
+                productCell.append(productName, productRef);
+
+                const productIdInput = document.createElement("input");
+                productIdInput.type = "hidden";
+                productIdInput.name = `lignes[${index}].produitId`;
+                productIdInput.value = product.produitId || product.id;
+
+                const linkedIdInput = document.createElement("input");
+                linkedIdInput.type = "hidden";
+                linkedIdInput.name = `lignes[${index}].ligneCommandeId`;
+                linkedIdInput.value = linkedLineId || "";
+
+                productCell.append(productIdInput, linkedIdInput);
+
+                const quantityCell = document.createElement("td");
+                const quantityInput = document.createElement("input");
+                quantityInput.type = "number";
+                quantityInput.className = "table-control quantity-input";
+                quantityInput.name = `lignes[${index}].quantite`;
+                quantityInput.min = "1";
+                quantityInput.max = maxQuantity ? String(maxQuantity) : "";
+                quantityInput.value = "1";
+                quantityInput.required = true;
+                quantityInput.addEventListener("input", updateTotal);
+                quantityCell.appendChild(quantityInput);
+
+                const stockCell = document.createElement("td");
+                stockCell.appendChild(
+                    createStockSelect(`lignes[${index}].typeStockRetour`)
+                );
+
+                const priceCell = document.createElement("td");
+                priceCell.textContent =
+                    currentMode === "commande" ? money(price) : "Prix actuel";
+
+                const amountCell = document.createElement("td");
+                amountCell.className = "line-amount";
+                amountCell.textContent =
+                    currentMode === "commande" ? money(price) : "Calcul à l'enregistrement";
+
+                const actionCell = document.createElement("td");
+                const removeButton = document.createElement("button");
+                removeButton.type = "button";
+                removeButton.className = "remove-btn";
+                removeButton.innerHTML = '<i class="fa fa-trash"></i>';
+                removeButton.title = "Retirer cette ligne";
+                removeButton.addEventListener("click", () => {
+                    row.remove();
+                    updateDisplay();
+                    updateTotal();
+                });
+
+                actionCell.appendChild(removeButton);
+                row.append(productCell, quantityCell, stockCell, priceCell, amountCell, actionCell);
+                linesBody.appendChild(row);
+
+                updateDisplay();
+                updateTotal();
+            }
+
+            async function loadCommandeLines() {
+                clearLines();
+
+                const commandeId = commandeSelect.value;
+                if (!commandeId) return;
+
+                loadingMessage.classList.remove("hidden");
+                emptyMessage.classList.add("hidden");
+
+                try {
+                    const clientId = form.querySelector('[name="clientId"]').value;
+                    const response = await fetch(
+                        `/retours/client/${clientId}/commande/${commandeId}/lignes`
+                    );
+
+                    if (!response.ok) {
+                        throw new Error("Impossible de charger les lignes de la commande.");
+                    }
+
+                    const lignes = await response.json();
+
+                    lignes.forEach(ligne => {
+                        addLine(
+                            {
+                                produitId: ligne.produitId,
+                                nomProduit: ligne.nomProduit,
+                                referenceProduit: ligne.referenceProduit
+                            },
+                            ligne.ligneCommandeId,
+                            ligne.quantiteRestante,
+                            ligne.prixVente
+                        );
+                    });
+
+                    if (lignes.length === 0) {
+                        emptyMessage.querySelector("p").textContent =
+                            "Aucun produit ne peut être retourné pour cette commande.";
+                        emptyMessage.classList.remove("hidden");
+                    }
+                } catch (error) {
+                    alert(error.message);
+                    emptyMessage.querySelector("p").textContent =
+                        "Impossible de charger les produits de cette commande.";
+                    emptyMessage.classList.remove("hidden");
+                } finally {
+                    loadingMessage.classList.add("hidden");
+                    updateDisplay();
+                }
+            }
+
+            function changeMode(mode) {
+                currentMode = mode;
+                clearLines();
+                suggestions.innerHTML = "";
+                productSearch.value = "";
+
+                const linked = mode === "commande";
+
+                commandeSection.classList.toggle("hidden", !linked);
+                produitSearchSection.classList.toggle("hidden", linked);
+                manualPriceInfo.classList.toggle("hidden", linked);
+
+                commandeSelect.required = linked;
+
+                if (!linked) {
+                    commandeSelect.value = "";
+                    emptyMessage.querySelector("p").textContent =
+                        "Recherchez un produit pour l'ajouter au retour.";
+                } else {
+                    emptyMessage.querySelector("p").textContent =
+                        "Sélectionnez une commande pour afficher ses produits retournables.";
+                }
+            }
+
+            async function searchProducts(query) {
+                const requestId = ++searchRequestId;
+                suggestions.innerHTML = "";
+
+                if (!query.trim()) return;
+
+                try {
+                    const response = await fetch(
+                        `/products/api/search?q=${encodeURIComponent(query)}`
+                    );
+
+                    if (!response.ok) {
+                        throw new Error("Erreur pendant la recherche des produits.");
+                    }
+
+                    const products = await response.json();
+
+                    if (requestId !== searchRequestId) return;
+
+                    suggestions.innerHTML = "";
+
+                    if (!products.length) {
+                        const item = document.createElement("li");
+                        item.textContent = "Aucun produit trouvé.";
+                        suggestions.appendChild(item);
+                        return;
+                    }
+
+                    products.forEach(product => {
+                        const item = document.createElement("li");
+                        const name = document.createElement("strong");
+                        name.textContent = product.name;
+
+                        const ref = document.createElement("small");
+                        ref.textContent = "Référence : " + (product.ref || "—");
+
+                        item.append(name, ref);
+
+                        item.addEventListener("click", () => {
+                            const alreadyAdded = Array.from(
+                                linesBody.querySelectorAll('input[name$=".produitId"]')
+                            ).some(input => input.value === String(product.id));
+
+                            if (alreadyAdded) {
+                                alert("Ce produit est déjà présent dans le retour.");
+                                return;
+                            }
+
+                            addLine(product, null, null, null);
+                            productSearch.value = "";
+                            suggestions.innerHTML = "";
+                        });
+
+                        suggestions.appendChild(item);
+                    });
+                } catch (error) {
+                    suggestions.innerHTML = "";
+                    const item = document.createElement("li");
+                    item.textContent = error.message;
+                    suggestions.appendChild(item);
+                }
+            }
+
+            document.querySelectorAll('input[name="modeRetour"]').forEach(radio => {
+                radio.addEventListener("change", () => changeMode(radio.value));
+            });
+
+            commandeSelect.addEventListener("change", loadCommandeLines);
+
+            productSearch.addEventListener("input", () => {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(
+                    () => searchProducts(productSearch.value),
+                    300
+                );
+            });
+
+            document.addEventListener("click", event => {
+                if (!event.target.closest(".search-wrapper")) {
+                    suggestions.innerHTML = "";
+                }
+            });
+
+            form.addEventListener("submit", event => {
+                if (linesBody.children.length === 0) {
+                    event.preventDefault();
+                    alert("Ajoutez au moins un produit au retour.");
+                    return;
+                }
+
+                for (const row of linesBody.querySelectorAll("tr")) {
+                    const quantityInput = row.querySelector(".quantity-input");
+                    const quantity = Number(quantityInput.value);
+                    const max = Number(quantityInput.max);
+
+                    if (!Number.isInteger(quantity) || quantity < 1 ||
+                        (max > 0 && quantity > max)) {
+                        event.preventDefault();
+                        alert("Vérifiez les quantités saisies.");
+                        quantityInput.focus();
+                        return;
+                    }
+                }
+            });
+
+            updateDisplay();
+        });
+    </script>
+</th:block>
+</body>
+</html>

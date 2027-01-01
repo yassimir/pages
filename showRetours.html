@@ -1046,11 +1046,19 @@
                 </p>
             </div>
 
-            <a class="primary-btn"
-               th:href="@{/clients/{id}/details(id=${client.id})}">
-                <i class="fa fa-arrow-left"></i>
-                Retour au client
-            </a>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <a class="primary-btn"
+                   th:href="@{/retours/client/{id}/nouveau(id=${client.id})}">
+                    <i class="fa fa-plus"></i>
+                    Nouveau retour
+                </a>
+
+                <a class="primary-btn"
+                   th:href="@{/clients/{id}/details(id=${client.id})}">
+                    <i class="fa fa-arrow-left"></i>
+                    Retour au client
+                </a>
+            </div>
         </div>
 
         <div class="summary-grid">
